@@ -28,10 +28,20 @@ Il est totalement indépendant de la production (VM 10.169.153.250).
   - publié uniquement sur `127.0.0.1:8095`.
 - Réseau dédié `config_portal_dev_network`.
 
+- `config-portal-dev-sync` (profil Compose `sync`, jamais démarré par
+  défaut) : boucle de synchronisation `sync_scheduler`. Seul ce service
+  reçoit les variables d'intégration et le jeton NetBox ; le service web
+  n'en reçoit aucune.
+
 Les intégrations (NetBox, Oxidized, dépôt Git) sont désactivées par
 défaut : `NETBOX_URL`, `OXIDIZED_URL` et `OXIDIZED_GIT_PATH` sont vides
 dans `.env.local`. Ne jamais y placer les valeurs de production sans
 autorisation.
+
+L'environnement local fonctionne en **mode démonstration**
+(`APP_ENV=development`, `DEMO_MODE=true`, valeurs par défaut de
+`docker-compose.dev.yml`) : données fictives, sans réseau d'entreprise.
+Voir [demo.md](demo.md).
 
 ## Fichier .env.local
 
@@ -63,6 +73,10 @@ le modifier ensuite dans `.env.local` empêcherait la connexion
 | Arrêter et supprimer conteneurs + réseau | `./scripts/stop-dev.sh --remove` |
 | Tous les contrôles et tests | `./scripts/test.sh` |
 | Tests d'une application | `./scripts/test.sh accounts` |
+| Données de démonstration (seed_demo) | `./scripts/demo.sh` |
+| Seconde synchronisation / simulation | `./scripts/demo.sh --sync` / `--dry-run` |
+| Boucle de synchronisation locale | `SYNC_ENABLED=true dcdev --profile sync up -d sync` |
+| Journaux de la synchronisation | `./scripts/logs-dev.sh sync` |
 | Aide d'un script | `./scripts/<script>.sh --help` |
 
 Aucun script ne supprime le volume de données.
@@ -74,6 +88,7 @@ alias dcdev='docker compose -f docker-compose.dev.yml --env-file .env.local'
 dcdev exec web python manage.py shell
 dcdev exec web python manage.py showmigrations
 dcdev exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+dcdev exec web python manage.py sync_network --dry-run
 ```
 
 ## Administrateur local
@@ -119,8 +134,22 @@ Les fichiers de migration sont versionnés et déployés avec le code.
 4. `manage.py makemigrations --check --dry-run` ;
 5. les tests Django sur une base PostgreSQL de test temporaire.
 
-Les tests d'authentification sont dans `backend/accounts/tests.py`
-(accès anonymes, connexion, déconnexion, CSRF, sessions, verrouillage).
+Répartition des tests :
+
+| Fichier | Couverture |
+|---|---|
+| `backend/accounts/tests.py` | Authentification : accès anonymes, connexion, déconnexion, CSRF, sessions, verrouillage |
+| `backend/core/tests.py` | Dates UTC, masquage des secrets, verrou PostgreSQL, garde-fous d'environnement |
+| `backend/integrations/tests/test_netbox.py` | Pagination, champs absents, jeton (redirections, liens externes), erreurs HTTP, archivage, retrait massif, doublons |
+| `backend/integrations/tests/test_oxidized.py` | Import, `vars` jamais stocké, dates, succès puis échec, doublons, statuts inconnus |
+| `backend/integrations/tests/test_git.py` | Import initial / incrémental, multi-fichiers, renommages, suppressions, historique réécrit, chemins invalides, dépôt source non modifié |
+| `backend/integrations/tests/test_matching.py` | Règles de rapprochement, conflits, unicité, renommages, statuts |
+| `backend/integrations/tests/test_sync.py` | Moteur : idempotence, dry-run, défaillance partielle, concurrence, nettoyage des erreurs, commandes |
+| `backend/integrations/tests/test_demo.py` | Jeu de démonstration, protections de `seed_demo`, volumes importés, idempotence |
+| `backend/integrations/tests/test_admin.py` | Permissions et lecture seule de l'administration |
+
+Les tests n'utilisent aucun service réel : réponses HTTP simulées
+(toute autre URL est refusée) et dépôts Git temporaires.
 
 ## Dépendances
 
@@ -136,6 +165,7 @@ manuelle :
 ```bash
 ./scripts/stop-dev.sh --remove
 docker volume rm config_portal_dev_postgres_data
+rm -rf backend/var/demo        # dépôt Git de démonstration (facultatif)
 ./scripts/dev.sh
 ```
 

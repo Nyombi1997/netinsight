@@ -44,6 +44,9 @@ data/
 configs.git/
 network-configs/
 
+# Données locales générées (dépôt Git de démonstration)
+backend/var/
+
 # IDE
 .vscode/
 .idea/

@@ -3,7 +3,7 @@
 #
 # Usage : ./scripts/logs-dev.sh [service] [--no-follow] [--tail N]
 #
-#   service       web ou db (par défaut : tous les services).
+#   service       web, db ou sync (par défaut : tous les services).
 #   --no-follow   Afficher sans suivre en continu.
 #   --tail N      Nombre de lignes initiales (défaut : 200).
 #   -h, --help    Afficher cette aide.
@@ -18,7 +18,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --no-follow) FOLLOW=() ;;
         --tail) shift; [ $# -gt 0 ] || die "--tail attend un nombre."; TAIL="$1" ;;
-        web|db) SERVICES+=("$1") ;;
+        web|db|sync) SERVICES+=("$1") ;;
         -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) die "Argument inconnu : $1 (voir --help)" ;;
     esac
@@ -31,4 +31,4 @@ cd "$PROJECT_ROOT" || exit 1
 require_docker
 [ -f "$ENV_FILE" ] || die ".env.local introuvable : lancez d'abord ./scripts/dev.sh."
 
-dc logs "${FOLLOW[@]}" --tail "$TAIL" "${SERVICES[@]}"
+dc --profile sync logs "${FOLLOW[@]}" --tail "$TAIL" "${SERVICES[@]}"

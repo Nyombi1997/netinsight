@@ -99,6 +99,50 @@ travail n'est pas modifié à ce stade.
 Le script n'exécute jamais `docker system prune`, `docker compose down`,
 `rsync --delete`, ni aucune commande sur NetBox ou Oxidized.
 
+## Service de synchronisation (préparé, non activé)
+
+`docker-compose.yml` déclare un service `sync` (`config-portal-sync`) :
+
+- profil Compose `sync` : il n'est démarré ni par `docker compose up -d`
+  ni par `scripts/deploy.sh` (qui ne recrée que `web`) ;
+- `SYNC_ENABLED=false` par défaut : même démarré, il ne contacte aucune
+  source ;
+- même image que `web`, commande `python manage.py sync_scheduler`
+  (toutes les `SYNC_INTERVAL_MINUTES`, verrou PostgreSQL contre les
+  chevauchements) ; le service web ne dépend pas de lui ;
+- seul service à recevoir `NETBOX_TOKEN` et les URL d'intégration ;
+- dépôt Git Oxidized monté **en lecture seule** :
+  `${OXIDIZED_GIT_HOST_PATH}:/data/oxidized/configs.git:ro` ;
+- système de fichiers en lecture seule (`read_only`, `/tmp` en tmpfs),
+  `no-new-privileges`, `APP_ENV=production` et `DEMO_MODE=false` imposés ;
+- `host.docker.internal` résolu vers l'hôte (NetBox port 8000,
+  Oxidized port 8888).
+
+Ce déploiement modifie `docker-compose.yml` : `--allow-compose-change`
+est requis, après examen du différentiel affiché par le script.
+
+### Activation (sur demande explicite uniquement)
+
+1. Compléter `.env` sur la VM (variables de `.env.example`) :
+   `NETBOX_URL`, `NETBOX_TOKEN` (jeton en lecture seule), `OXIDIZED_URL`,
+   `OXIDIZED_GIT_HOST_PATH`. Ne jamais afficher `.env` ni exécuter
+   `docker compose config` sans `--quiet`.
+2. Vérifier que l'utilisateur du conteneur (UID 10001) peut **lire** le
+   dépôt (`configs.git` lisible par tous, ou adaptation documentée).
+3. Simulation, sans écriture :
+   ```bash
+   docker compose --profile sync run --rm sync python manage.py sync_network --dry-run
+   ```
+4. Si le rapport est cohérent, première synchronisation réelle manuelle :
+   ```bash
+   docker compose --profile sync run --rm sync python manage.py sync_network
+   ```
+5. Puis activation de la boucle : `SYNC_ENABLED=true` dans `.env` et
+   `docker compose --profile sync up -d sync`.
+
+Désactivation : `docker compose --profile sync stop sync` (les données
+importées sont conservées). `seed_demo` est refusé en production.
+
 ## Retour arrière
 
 Le script affiche l'horodatage `TS` du point de restauration. Sur la VM :

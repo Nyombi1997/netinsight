@@ -69,11 +69,12 @@ services:
       POSTGRES_PORT: "5432"
       SESSION_TIMEOUT_MINUTES: ${SESSION_TIMEOUT_MINUTES:-30}
       MAX_LOGIN_ATTEMPTS: ${MAX_LOGIN_ATTEMPTS:-5}
-      # Intégrations désactivées par défaut (aucun accès à la production).
-      NETBOX_URL: ${NETBOX_URL:-}
-      NETBOX_TOKEN: ${NETBOX_TOKEN:-}
-      OXIDIZED_URL: ${OXIDIZED_URL:-}
-      OXIDIZED_GIT_PATH: ${OXIDIZED_GIT_PATH:-}
+      # Environnement local : mode démonstration autorisé (données fictives).
+      APP_ENV: ${APP_ENV:-development}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_GIT_PATH: ${DEMO_GIT_PATH:-}
+      # Aucune variable d'intégration ni jeton NetBox pour le service web :
+      # ils sont réservés au service de synchronisation.
 
     # Montage du code : les modifications Python et HTML sont prises en
     # compte sans reconstruire l'image.
@@ -82,6 +83,54 @@ services:
 
     ports:
       - "127.0.0.1:${DEV_APP_PORT:-8095}:8090"
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - dev_network
+
+    security_opt:
+      - no-new-privileges:true
+
+  # Synchronisation périodique (profil "sync", jamais démarrée par défaut) :
+  #   SYNC_ENABLED=true docker compose -f docker-compose.dev.yml \
+  #       --env-file .env.local --profile sync up -d sync
+  # En mode démonstration, elle n'utilise que les données fictives.
+  sync:
+    image: config-portal-web:dev
+    container_name: config-portal-dev-sync
+    profiles: ["sync"]
+    restart: "no"
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    command: ["python", "manage.py", "sync_scheduler"]
+
+    environment:
+      HOME: /tmp
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY manquant dans .env.local}
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: localhost
+      DJANGO_TIME_ZONE: ${DJANGO_TIME_ZONE:-Africa/Kinshasa}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      APP_ENV: ${APP_ENV:-development}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_GIT_PATH: ${DEMO_GIT_PATH:-}
+      # Intégrations désactivées par défaut (aucun accès à la production).
+      NETBOX_URL: ${NETBOX_URL:-}
+      NETBOX_TOKEN: ${NETBOX_TOKEN:-}
+      OXIDIZED_URL: ${OXIDIZED_URL:-}
+      OXIDIZED_GIT_PATH: ${OXIDIZED_GIT_PATH:-}
+      SYNC_ENABLED: ${SYNC_ENABLED:-false}
+      SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-10}
+      SYNC_MAX_REMOVAL_RATIO: ${SYNC_MAX_REMOVAL_RATIO:-0.2}
+
+    volumes:
+      - ./backend:/app
 
     depends_on:
       db:

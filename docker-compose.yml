@@ -47,6 +47,10 @@ services:
       POSTGRES_PORT: "5432"
       SESSION_TIMEOUT_MINUTES: ${SESSION_TIMEOUT_MINUTES:-30}
       MAX_LOGIN_ATTEMPTS: ${MAX_LOGIN_ATTEMPTS:-5}
+      # Valeurs imposées : le mode démonstration est interdit en production.
+      # Aucun jeton NetBox n'est transmis au service web.
+      APP_ENV: production
+      DEMO_MODE: "false"
 
     ports:
       - "127.0.0.1:${APP_PORT:-8090}:8090"
@@ -57,6 +61,66 @@ services:
 
     networks:
       - portal_network
+
+    security_opt:
+      - no-new-privileges:true
+
+  # Service de synchronisation NetBox / Oxidized / Git (toutes les 10 min).
+  # PRÉPARÉ MAIS NON ACTIVÉ :
+  # - profil "sync" : jamais démarré par "docker compose up -d" ni par
+  #   scripts/deploy.sh (qui ne recrée que le service web) ;
+  # - SYNC_ENABLED=false par défaut : la boucle ne contacte aucune source.
+  # Activation (après validation) : voir docs/deployment.md.
+  sync:
+    image: config-portal-web:local
+    container_name: config-portal-sync
+    profiles: ["sync"]
+    restart: unless-stopped
+    command: ["python", "manage.py", "sync_scheduler"]
+
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?missing}
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: localhost
+      DJANGO_TIME_ZONE: ${DJANGO_TIME_ZONE}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      APP_ENV: production
+      DEMO_MODE: "false"
+      # Secrets réservés à ce service.
+      NETBOX_URL: ${NETBOX_URL:-}
+      NETBOX_TOKEN: ${NETBOX_TOKEN:-}
+      NETBOX_TIMEOUT: ${NETBOX_TIMEOUT:-30}
+      NETBOX_VERIFY_SSL: ${NETBOX_VERIFY_SSL:-true}
+      OXIDIZED_URL: ${OXIDIZED_URL:-}
+      OXIDIZED_TIMEOUT: ${OXIDIZED_TIMEOUT:-30}
+      OXIDIZED_GIT_PATH: /data/oxidized/configs.git
+      OXIDIZED_GIT_REF: ${OXIDIZED_GIT_REF:-HEAD}
+      SYNC_ENABLED: ${SYNC_ENABLED:-false}
+      SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-10}
+      SYNC_MAX_REMOVAL_RATIO: ${SYNC_MAX_REMOVAL_RATIO:-0.2}
+      SYNC_LOG_LEVEL: ${SYNC_LOG_LEVEL:-INFO}
+
+    volumes:
+      # Dépôt Git Oxidized monté exclusivement en lecture seule.
+      - ${OXIDIZED_GIT_HOST_PATH:-/home/oxidized/oxidized/config/configs.git}:/data/oxidized/configs.git:ro
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - portal_network
+
+    read_only: true
+    tmpfs:
+      - /tmp
 
     security_opt:
       - no-new-privileges:true

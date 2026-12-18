@@ -164,3 +164,89 @@ AXES_LOCKOUT_TEMPLATE = "accounts/lockout.html"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
+
+# Environnement d'exécution
+#
+# APP_ENV vaut "production" par défaut : un environnement doit se déclarer
+# explicitement "development" pour autoriser le mode démonstration.
+
+
+def _env_bool(name, default=False):
+    value = os.environ.get(name)
+    if value is None or value.strip() == "":
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on", "oui"}
+
+
+def _env_float(name, default):
+    try:
+        return float(os.environ.get(name, "") or default)
+    except ValueError:
+        return float(default)
+
+
+APP_ENV = (os.environ.get("APP_ENV") or "production").strip().lower()
+DEMO_MODE = _env_bool("DEMO_MODE", False)
+DEMO_GIT_PATH = os.environ.get("DEMO_GIT_PATH") or str(
+    BASE_DIR / "var" / "demo" / "configs.git"
+)
+
+# Intégrations (vides = désactivées). Le jeton NetBox n'est transmis
+# qu'au service de synchronisation, jamais au service web.
+
+NETBOX_URL = (os.environ.get("NETBOX_URL") or "").strip().rstrip("/")
+NETBOX_TOKEN = os.environ.get("NETBOX_TOKEN") or ""
+NETBOX_TIMEOUT = _env_float("NETBOX_TIMEOUT", 30)
+NETBOX_VERIFY_SSL = _env_bool("NETBOX_VERIFY_SSL", True)
+NETBOX_PAGE_SIZE = int(os.environ.get("NETBOX_PAGE_SIZE") or 200)
+
+OXIDIZED_URL = (os.environ.get("OXIDIZED_URL") or "").strip().rstrip("/")
+OXIDIZED_TIMEOUT = _env_float("OXIDIZED_TIMEOUT", 30)
+OXIDIZED_VERIFY_SSL = _env_bool("OXIDIZED_VERIFY_SSL", True)
+
+OXIDIZED_GIT_PATH = (os.environ.get("OXIDIZED_GIT_PATH") or "").strip()
+OXIDIZED_GIT_REF = (os.environ.get("OXIDIZED_GIT_REF") or "HEAD").strip()
+GIT_COMMAND_TIMEOUT = _env_float("GIT_COMMAND_TIMEOUT", 120)
+
+# Synchronisation
+
+SYNC_ENABLED = _env_bool("SYNC_ENABLED", False)
+SYNC_INTERVAL_MINUTES = int(os.environ.get("SYNC_INTERVAL_MINUTES") or 10)
+# Part maximale d'objets pouvant disparaître d'une source en une seule
+# synchronisation. Au-delà, aucun objet n'est marqué absent (protection
+# contre une réponse partielle ou vide).
+SYNC_MAX_REMOVAL_RATIO = _env_float("SYNC_MAX_REMOVAL_RATIO", 0.2)
+
+# Journalisation : les messages des intégrations sont masqués.
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "redact_secrets": {"()": "core.security.RedactSecretsFilter"},
+    },
+    "formatters": {
+        "standard": {
+            "format": "%(asctime)s %(levelname)s %(name)s %(message)s",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "filters": ["redact_secrets"],
+            "formatter": "standard",
+        },
+    },
+    "loggers": {
+        "integrations": {
+            "handlers": ["console"],
+            "level": os.environ.get("SYNC_LOG_LEVEL", "INFO"),
+            "propagate": False,
+        },
+        "urllib3": {
+            "handlers": ["console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+    },
+}

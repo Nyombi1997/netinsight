@@ -39,11 +39,12 @@ ensure_env_file
 
 info "1/5 Validation des fichiers Docker Compose"
 dc config --quiet
+dc --profile sync config --quiet
 # Le fichier de production est validé avec des valeurs fictives, sans .env.
 DJANGO_SECRET_KEY=validation POSTGRES_DB=validation POSTGRES_USER=validation \
 POSTGRES_PASSWORD=validation \
-    docker compose -f docker-compose.yml --env-file /dev/null config --quiet
-ok "docker-compose.dev.yml et docker-compose.yml valides."
+    docker compose -f docker-compose.yml --env-file /dev/null --profile sync config --quiet
+ok "docker-compose.dev.yml et docker-compose.yml valides (profil sync inclus)."
 
 info "2/5 Vérification de l'exclusion des secrets par Git"
 TRACKED_SECRETS="$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '\.example$' || true)"

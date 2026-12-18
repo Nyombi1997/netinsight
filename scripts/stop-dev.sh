@@ -31,10 +31,10 @@ require_docker
 
 if [ "$REMOVE" -eq 1 ]; then
     info "Arrêt et suppression des conteneurs locaux (volumes conservés)"
-    dc down --remove-orphans
+    dc --profile sync down --remove-orphans
 else
     info "Arrêt des conteneurs locaux"
-    dc stop
+    dc --profile sync stop
 fi
 
 ok "Environnement local arrêté. Données PostgreSQL locales conservées (volume config_portal_dev_postgres_data)."

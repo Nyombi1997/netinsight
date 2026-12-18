@@ -75,6 +75,7 @@ ${C_OK}Config Portal (développement) est disponible :${C_RESET}
 Créer votre administrateur local :
   docker compose -f docker-compose.dev.yml --env-file .env.local exec web python manage.py createsuperuser
 
+Données de démonstration (fictives) : ./scripts/demo.sh
 Journaux : ./scripts/logs-dev.sh      Arrêt : ./scripts/stop-dev.sh
 EOF
 
