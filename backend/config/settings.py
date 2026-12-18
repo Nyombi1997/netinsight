@@ -156,6 +156,8 @@ AXES_FAILURE_LIMIT = int(
 AXES_COOLOFF_TIME = timedelta(minutes=15)
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_PARAMETERS = ["username"]
+# Page affichée (HTTP 429) lorsqu'un compte est temporairement verrouillé.
+AXES_LOCKOUT_TEMPLATE = "accounts/lockout.html"
 
 # Sécurité HTTP
 

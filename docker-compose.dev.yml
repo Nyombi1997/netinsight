@@ -1,0 +1,103 @@
+# Environnement de DEVELOPPEMENT LOCAL uniquement.
+#
+# - Projet Compose distinct : config-portal-dev
+# - Conteneurs, volume et réseau distincts de la production
+# - Variables lues depuis .env.local (exclu de Git)
+# - Aucun accès aux services de production par défaut
+#
+# Utilisation recommandée : ./scripts/dev.sh
+# Commande directe :
+#   docker compose -f docker-compose.dev.yml --env-file .env.local up -d
+
+name: config-portal-dev
+
+services:
+
+  db:
+    image: postgres:17-alpine
+    container_name: config-portal-dev-db
+    restart: "no"
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB manquant dans .env.local}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER manquant dans .env.local}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env.local}
+
+    volumes:
+      - dev_postgres_data:/var/lib/postgresql/data
+
+    networks:
+      - dev_network
+
+    # Aucun port publié : la base n'est accessible que depuis le réseau
+    # Docker local. Utiliser "docker compose exec db psql" si besoin.
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+
+    image: config-portal-web:dev
+    container_name: config-portal-dev-web
+    restart: "no"
+
+    # Exécution avec l'UID/GID de l'utilisateur Ubuntu local pour que
+    # les fichiers créés dans backend/ (migrations, etc.) lui appartiennent.
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+
+    # Serveur de développement Django avec rechargement automatique.
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8090"]
+
+    environment:
+      HOME: /tmp
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY manquant dans .env.local}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-True}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      DJANGO_TIME_ZONE: ${DJANGO_TIME_ZONE:-Africa/Kinshasa}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      SESSION_TIMEOUT_MINUTES: ${SESSION_TIMEOUT_MINUTES:-30}
+      MAX_LOGIN_ATTEMPTS: ${MAX_LOGIN_ATTEMPTS:-5}
+      # Intégrations désactivées par défaut (aucun accès à la production).
+      NETBOX_URL: ${NETBOX_URL:-}
+      NETBOX_TOKEN: ${NETBOX_TOKEN:-}
+      OXIDIZED_URL: ${OXIDIZED_URL:-}
+      OXIDIZED_GIT_PATH: ${OXIDIZED_GIT_PATH:-}
+
+    # Montage du code : les modifications Python et HTML sont prises en
+    # compte sans reconstruire l'image.
+    volumes:
+      - ./backend:/app
+
+    ports:
+      - "127.0.0.1:${DEV_APP_PORT:-8095}:8090"
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - dev_network
+
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  dev_postgres_data:
+    name: config_portal_dev_postgres_data
+
+networks:
+  dev_network:
+    name: config_portal_dev_network
+    driver: bridge

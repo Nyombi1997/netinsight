@@ -141,3 +141,39 @@ Le portail exploite NetBox, Oxidized et Git.
 - integrations : NetBox, Oxidized et Git.
 - audit : journalisation des événements.
 - core : composants communs.
+
+## Environnements et déploiement
+
+- Le développement est effectué localement
+  (poste Ubuntu, /home/beni/projects/config-portal).
+- La VM 10.169.153.250 (/home/oxidized/config-portal)
+  est un environnement de production.
+- Aucun déploiement sans demande explicite de l'utilisateur.
+- Aucun commit ni push sans demande explicite de l'utilisateur.
+- Les tests sont exécutés localement avant tout déploiement
+  (./scripts/test.sh).
+- Les environnements local et production sont indépendants :
+  base, conteneurs, volumes, réseaux et secrets distincts.
+- Les futures fonctionnalités doivent être compatibles
+  avec les deux environnements.
+- Les données de production ne doivent jamais être copiées
+  localement sans autorisation.
+- Ne jamais récupérer le fichier .env de production.
+- L'environnement local n'accède à aucun service de production
+  par défaut (NetBox, Oxidized et Git désactivés dans .env.local).
+- Le déploiement passe exclusivement par ./scripts/deploy.sh,
+  précédé de ./scripts/deploy.sh --dry-run.
+- Toute nouvelle variable d'environnement doit être ajoutée
+  à .env.example et à .env.local.example, sans valeur secrète.
+- Ne jamais exécuter "docker compose config" sans --quiet
+  sur la production : la commande affiche les secrets.
+
+## Commandes de référence
+
+- Démarrage local : ./scripts/dev.sh
+- Arrêt local : ./scripts/stop-dev.sh
+- Journaux locaux : ./scripts/logs-dev.sh
+- Tests locaux : ./scripts/test.sh
+- Simulation de déploiement : ./scripts/deploy.sh --dry-run
+- Documentation : README.md, docs/development.md,
+  docs/deployment.md
