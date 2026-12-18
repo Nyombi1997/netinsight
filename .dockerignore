@@ -1,0 +1,16 @@
+**
+!backend/
+!backend/**
+!docker/
+!docker/Dockerfile
+
+**/.env
+**/.env.*
+**/__pycache__/
+**/*.pyc
+**/*.log
+**/*.sqlite3
+**/.git/
+**/.venv/
+**/staticfiles/
+**/media/

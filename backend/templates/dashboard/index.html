@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+    <title>Tableau de bord | Config Portal</title>
+
+    <style>
+        body {
+            background: #071525;
+            color: #e2e8f0;
+            font-family: system-ui, sans-serif;
+            padding: 40px;
+        }
+
+        main {
+            max-width: 900px;
+            margin: auto;
+        }
+
+        h1 {
+            color: #38d9c5;
+        }
+
+        section {
+            background: #102338;
+            padding: 30px;
+            border-radius: 16px;
+            margin-top: 30px;
+        }
+
+        button, a {
+            display: inline-block;
+            background: #38d9c5;
+            color: #06201f;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        form {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>Config Portal</h1>
+
+        <section>
+            <h2>Bienvenue, {{ user.username }}</h2>
+
+            <p>Votre connexion est établie.</p>
+
+            <p>
+                La synchronisation des équipements
+                sera disponible prochainement.
+            </p>
+
+            {% if user.is_staff %}
+                <a href="{% url 'admin:index' %}">
+                    Administration
+                </a>
+            {% endif %}
+
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit">
+                    Se déconnecter
+                </button>
+            </form>
+        </section>
+    </main>
+</body>
+</html>

@@ -1,0 +1,143 @@
+# CONFIG PORTAL — Instructions de développement
+
+## Objectif
+
+Développer un portail professionnel de supervision des
+sauvegardes et des changements de configurations réseau.
+
+Le portail exploite NetBox, Oxidized et Git.
+
+## Architecture
+
+- Python et Django
+- PostgreSQL indépendant
+- Django Templates
+- Tailwind CSS
+- Chart.js
+- Lucide Icons
+- GitPython
+- Gunicorn
+- Docker Compose
+- Port applicatif 8090
+- Interface en français
+- Fuseau horaire Africa/Kinshasa
+- Stockage des dates en UTC
+
+## Infrastructure existante
+
+- NetBox accessible sur le port 8000
+- Oxidized accessible sur le port 8888
+- Dépôt Git Oxidized :
+  /home/oxidized/oxidized/config/configs.git
+- Serveur Ubuntu
+- Projet situé dans /home/oxidized/config-portal
+
+## Protection de l'existant
+
+- Ne jamais modifier les configurations des équipements.
+- Ne jamais se connecter directement aux équipements.
+- Ne jamais modifier la base PostgreSQL de NetBox.
+- Ne jamais modifier les fichiers Oxidized.
+- Ne jamais modifier le dépôt Git Oxidized.
+- Monter le dépôt Git exclusivement en lecture seule.
+- Ne jamais effectuer de push, checkout ou reset sur ce dépôt.
+- Ne jamais arrêter les conteneurs existants.
+- Ne jamais modifier les réseaux Docker existants sans validation.
+- Ne jamais exécuter docker system prune.
+- Ne jamais supprimer de volumes ou de données sans autorisation.
+
+## Sécurité
+
+- Authentification obligatoire.
+- Protection CSRF.
+- Sessions expirant après 30 minutes d'inactivité.
+- Verrouillage temporaire après 5 échecs de connexion.
+- Contrôle des permissions côté serveur.
+- Aucun secret dans le code source.
+- Aucun secret dans les journaux.
+- Aucun secret dans les réponses destinées au navigateur.
+- Variables confidentielles dans .env.
+- Fichier .env exclu de Git.
+- Ne jamais afficher les configurations brutes.
+- Masquer les secrets avant affichage et comparaison.
+- Ne jamais désactiver les protections Django pour contourner une erreur.
+- Prévoir HTTPS pour la production.
+
+## Profils
+
+### Lecteur
+- Consultation du tableau de bord.
+- Consultation de la liste des équipements.
+- Consultation des statistiques.
+- Aucun accès au contenu des configurations.
+- Aucun accès aux différences de configuration.
+
+### Ingénieur
+- Tous les droits du lecteur.
+- Consultation des configurations masquées.
+- Consultation des versions.
+- Comparaison des versions.
+- Sauvegarde forcée uniquement après activation explicite
+  de cette fonctionnalité et journalisation.
+
+### Administrateur
+- Tous les droits de l'ingénieur.
+- Gestion des utilisateurs.
+- Gestion des profils.
+- Consultation des journaux d'audit.
+
+## Synchronisation
+
+- Synchronisation toutes les 10 minutes.
+- NetBox fournit les métadonnées des équipements.
+- Oxidized fournit les résultats des collectes.
+- Git fournit l'historique des changements.
+- Ne jamais supprimer automatiquement un équipement absent.
+- Conserver les historiques des équipements retirés.
+- Gérer les équipements renommés.
+- Distinguer dernière tentative et dernière sauvegarde réussie.
+- Éviter les doublons lors des synchronisations.
+- Ne pas importer les variables sensibles d'Oxidized.
+- Ne pas enregistrer les configurations brutes en base.
+- Prévoir des délais maximum pour les requêtes API.
+- Une indisponibilité externe ne doit pas rendre
+  le portail inaccessible.
+
+## Interface graphique
+
+- Design moderne et professionnel destiné à une équipe NOC.
+- Navigation latérale rétractable.
+- Interface responsive.
+- Icônes Lucide uniquement.
+- Aucun emoji dans l'interface.
+- Mode clair et sombre.
+- Tableaux paginés, filtrables et triables.
+- États de chargement et messages d'erreur explicites.
+- Graphiques interactifs.
+- Respecter les contrastes et l'accessibilité.
+- Utiliser des ressources locales pour le fonctionnement
+  sur le réseau interne.
+
+## Qualité du développement
+
+- Lire AGENTS.md avant toute intervention.
+- Examiner le code existant avant modification.
+- Ne jamais supposer la structure des données externes.
+- Utiliser les migrations Django.
+- Écrire des tests automatisés.
+- Tester les permissions et les accès interdits.
+- Vérifier les migrations avant application.
+- Documenter les nouvelles fonctionnalités.
+- Maintenir README.md à jour.
+- Ne jamais annoncer un test réussi sans l'avoir exécuté.
+- Signaler les limites et les erreurs restantes.
+
+## Organisation des applications Django
+
+- accounts : authentification et profils.
+- dashboard : indicateurs et graphiques.
+- devices : équipements.
+- configurations : versions et comparaisons.
+- integrations : NetBox, Oxidized et Git.
+- audit : journalisation des événements.
+- core : composants communs.

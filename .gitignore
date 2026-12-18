@@ -1,0 +1,49 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Django
+*.sqlite3
+staticfiles/
+media/
+
+# Frontend
+node_modules/
+
+# Logs
+*.log
+logs/
+
+# Backups
+backups/
+*.dump
+*.sql
+*.bundle
+*.tar.gz
+
+# Infrastructure
+postgres_data/
+data/
+
+# Configurations réseau
+configs.git/
+network-configs/
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
