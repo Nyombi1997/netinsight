@@ -1,4 +1,4 @@
-# Sécurité de NetInsight 0.3.2
+# Sécurité de NetInsight 0.3.3
 
 ## Sessions et accès
 
@@ -99,3 +99,24 @@ frontend sur une copie propre puis `./scripts/build-assets.sh`.
 Pour actualiser, examiner les changements de manifeste et de verrou,
 recompiler, contrôler les fichiers statiques et lancer `./scripts/test.sh`.
 Aucune mise à niveau majeure incluse.
+
+## Ressources et preuves Junos en 0.3.3
+
+WhiteNoise précède les en-têtes privés de Django. Le stockage
+`CompressedManifestStaticFilesStorage` conserve le manifeste, la compression
+et le cache immutable des fichiers avec empreinte. Le tag intégré
+`{% asset 'js/app.js' %}` ajoute la date de modification en nanosecondes
+ou une empreinte SHA-256 tronquée si elle manque. Le cache par requête
+évite de relire le sprite pour chaque icône. En production les noms collectés
+sont aussi mémorisés par processus. Les paramètres et fragments sont conservés.
+Une ressource inconnue utilise son URL simple et peut produire une 404.
+Les pages HTML gardent `Cache-Control: private, no-store`. Le renouvellement
+des données du tableau de bord reste géré par ses propres requêtes.
+
+Le processus sync utilise GitBlobReader avec vérification du chemin, taille
+maximale et délai. Le service web n’acquiert aucun montage. Seules des
+métadonnées autorisées persistent. Aucun extrait ne doit servir de diagnostic.
+Les identités sont des données personnelles. Le sélecteur et les fiches
+respectent le périmètre des sites et régions. Le CSV protégé ajoute la source
+et la date du commit sans nom ni adresse. Les lignes du comparateur passent
+toujours par le masquage. Voir les [règles d’attribution](attribution.md).

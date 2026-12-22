@@ -54,7 +54,7 @@ def _read(version):
 
 def _device_versions(device):
     return (ConfigVersion.objects.filter(device=device, commit__is_reachable=True)
-            .select_related("commit", "config_file", "attribution", "attribution__operator", "review")
+            .select_related("commit", "config_file", "attribution", "attribution__operator", "observation", "review")
             .order_by("-committed_at", "-id"))
 
 
@@ -96,7 +96,7 @@ def _version_of(request, device, value):
     if not 0 < pk < 2**63:
         raise Http404
     version = ConfigVersion.objects.select_related(
-        "commit", "config_file", "attribution", "attribution__operator", "review").filter(pk=pk).first()
+        "commit", "config_file", "attribution", "attribution__operator", "observation", "review").filter(pk=pk).first()
     if version is None or version.device_id != device.pk or not version.commit.is_reachable:
         _denied(request, "configversion", pk)
     return version
@@ -129,6 +129,15 @@ def _compare(request, device, versions, context):
         if old_doc is not None and new_doc is not None:
             result = compute_diff(old_doc.lines, new_doc.lines)
             context["diff"] = result
+            if (getattr(old, "observation", None) and old.observation.at and
+                    getattr(new, "observation", None) and new.observation.at and
+                    old_doc.lines and new_doc.lines and
+                    all(lines[0].startswith("## Last commit: ") for lines in (old_doc.lines, new_doc.lines))):
+                functional = compute_diff(old_doc.lines[1:], new_doc.lines[1:])
+                context["functional"] = functional
+                if old_doc.lines[0] != new_doc.lines[0]:
+                    result.summary = [("Métadonnée Junos", "Dernier commit", "Dernier commit", 1),
+                                      *functional.summary]
             context["unified"] = unified_rows(result)
             context["masked_values"] = max(old_doc.masked_values, new_doc.masked_values)
         require_audit(AuditEvent.Action.VIEW_DIFF, request=request, obj=device,
@@ -171,17 +180,20 @@ def export_changes(request, queryset):
     response.write("\ufeff")
     writer = csv.writer(response, delimiter=";")
     writer.writerow(["Détection (Kinshasa)", "Équipement", "Site", "Type", "Ajouts", "Suppressions",
-                     "Commit", "Attribution", "Justification"])
+                     "Commit", "Attribution", "Justification", "Source", "Commit équipement (Kinshasa)"])
     count = 0
     has_logs = LogSource.objects.filter(is_enabled=True).exists()
     for version in queryset.iterator(chunk_size=500):
         attribution = getattr(version, "attribution", None)
         review = getattr(version, "review", None)
+        observation = getattr(version, "observation", None)
         writer.writerow(map(_csv_safe, [
             timezone.localtime(version.committed_at).strftime("%d/%m/%Y %H:%M:%S"), version.device,
             version.device.site, version.get_change_type_display(), version.lines_added, version.lines_removed,
             version.short_hash, attribution.get_level_display() if attribution else ("Non identifiée" if has_logs else "Indisponible"),
-            review.get_status_display() if review else "À justifier"]))
+            review.get_status_display() if review else "À justifier",
+            attribution.get_source_kind_display() if attribution else "",
+            timezone.localtime(observation.at).strftime("%d/%m/%Y %H:%M:%S") if observation and observation.at else ""]))
         count += 1
     require_audit(AuditEvent.Action.EXPORT, request=request, object_type="change", details={"lignes": count})
     return response
@@ -195,20 +207,23 @@ CHANGE_SORTS = {"date": "committed_at", "equipement": "device__name", "site": "d
 @require_perm("configurations.view_configversion")
 def changes(request):
     period = parse_period(request.GET, default="30j")
+    if request.GET.get("intervenant") and not request.user.has_perm("audit.view_operator"):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
     qs = filter_changes(change_queryset(request.user), request.GET, period)
     totals = qs.aggregate(changes=Count("id"), commits=Count("commit", distinct=True),
                           devices=Count("device", distinct=True))
     qs, sort = apply_sort(request, qs, CHANGE_SORTS, "-date")
     if request.GET.get("export") == "csv":
         return export_changes(request, qs)
-    from audit.models import Operator
+    from audit.visibility import visible_operators
 
     devices = scope_queryset(Device.objects.all(), request.user)
     chips = []
     for key, label in {"q":"Recherche", "periode":"Période", "equipement":"Équipement", "heure":"Heure",
                        "region":"Région", "site":"Site", "constructeur":"Constructeur", "modele":"Modèle",
                        "intervenant":"Intervenant", "justification":"Justification", "attribution":"Attribution",
-                       "type":"Type", "hors_horaires":"Hors horaires", "sans_ticket":"Sans ticket",
+                       "source":"Source", "type":"Type", "hors_horaires":"Hors horaires", "sans_ticket":"Sans ticket",
                        "actifs":"Intervenants confirmés"}.items():
         if request.GET.get(key):
             remaining = request.GET.copy()
@@ -219,6 +234,7 @@ def changes(request):
                 remaining.pop("au", None)
             chips.append((key, label, period.label if key == "periode" else request.GET[key][:100], remaining.urlencode()))
     return render(request, "configurations/changes.html", {
+        "source_filters": [("junos", "Dernier commit Junos"), *LogSource.Kind.choices],
         "chips": chips, "models": DeviceType.objects.filter(pk__in=devices.values("device_type")).order_by("model"),
         "page_obj": paginate(request, qs), "page_sizes": PAGE_SIZES, "period": period, "periods": PERIODS,
         "totals": totals, "review_filters": REVIEW_FILTERS, "attribution_filters": ATTRIBUTION_FILTERS,
@@ -226,7 +242,7 @@ def changes(request):
         "device_choices": devices.only("pk", "name").order_by("name", "pk"),
         "sites": Site.objects.filter(devices__in=devices).distinct().order_by("name"),
         "manufacturers": Manufacturer.objects.order_by("name"),
-        "operators": Operator.objects.order_by("display_name") if request.user.has_perm("audit.view_operator") else [],
+        "operators": visible_operators(request.user).order_by("display_name"),
         "change_types": ConfigVersion.ChangeType.choices,
         "hours": range(24),
         "can_compare": request.user.has_perm("configurations.compare_versions"),

@@ -3,12 +3,14 @@
 from datetime import datetime, timedelta
 
 from django import template
-from django.templatetags.static import static
 from django.utils import timezone
 from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
 
+from core.assets import asset
+
 register = template.Library()
+register.simple_tag(asset)
 
 MISSING = mark_safe('<span class="missing">Non disponible</span>')
 
@@ -16,7 +18,7 @@ MISSING = mark_safe('<span class="missing">Non disponible</span>')
 @register.simple_tag
 def icon(name, css="", label=""):
     """Icône Lucide (sprite local). Décorative sauf si un libellé est fourni."""
-    href = f"{static('img/icons.svg')}#{name}"
+    href = f"{asset('img/icons.svg')}#{name}"
     if label:
         return format_html('<svg class="icon {}" role="img" aria-label="{}"><use href="{}"></use></svg>',
                            css, label, href)
@@ -145,6 +147,8 @@ BADGES = {
     "attribution": {
         "confirmed": ("badge-success", "badge-check", "Confirmée"),
         "correlated": ("badge-info", "link", "Corrélée"),
+        "equipment": ("badge-info", "git-commit-horizontal", "Dernier commit équipement identifié"),
+        "conflict": ("badge-warning", "triangle-alert", "Conflit"),
         "to_verify": ("badge-warning", "triangle-alert", "À vérifier"),
         "unidentified": ("badge-neutral", "user-x", "Non identifiée"),
         "no_source": ("badge-neutral", "unplug", "Source de journalisation non configurée"),

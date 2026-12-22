@@ -190,3 +190,14 @@ calculés à la demande. Les preuves utilisent les liens existants entre
 attribution et événements. Une corrélation sans preuve ne renseigne pas
 `intervention_at`. Les attributions manuelles sont conservées. La date
 `GitCommit.imported_at` décrit l’import et `committed_at` la détection.
+
+## Observation du dernier commit (audit.0003)
+
+`CommitObservation` est reliée à une seule `ConfigVersion` et conserve la
+source, le type de preuve, l’identifiant original validé, l’instant UTC,
+la zone, le résultat de lecture et la date d’enregistrement. La version
+porte la détection, le fichier, l’équipement et le commit Git. Un état
+absent ou invalide n’enregistre aucune ligne source. La décision, son
+origine et son niveau restent dans `ChangeAttribution`. Le compte normalisé
+utilise `NetworkAccount`. Le booléen `Operator.suggested` distingue les noms
+déduits des noms saisis. Aucun lien automatique vers les utilisateurs Django.

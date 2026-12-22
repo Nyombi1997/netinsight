@@ -86,7 +86,7 @@
 {% for id, spec in specs.items %}{% with "spec-"|add:id as sid %}{{ spec|json_script:sid }}{% endwith %}{% endfor %}
 {% endblock %}
 {% block scripts %}
-<script src="{% static 'vendor/chart.umd.min.js' %}"></script>
-<script src="{% static 'js/charts.js' %}"></script>
-<script src="{% static 'js/dashboard.js' %}"></script>
+<script src="{% asset 'vendor/chart.umd.min.js' %}"></script>
+<script src="{% asset 'js/charts.js' %}"></script>
+<script src="{% asset 'js/dashboard.js' %}"></script>
 {% endblock %}

@@ -19,6 +19,8 @@ REVIEW_FILTERS = [
     ("not_applicable", "Non applicable"),
 ]
 ATTRIBUTION_FILTERS = [
+    ("equipment", "Dernier commit équipement identifié"),
+    ("conflict", "Conflit"),
     ("confirmed", "Confirmée"),
     ("correlated", "Corrélée"),
     ("to_verify", "À vérifier"),
@@ -31,7 +33,7 @@ def change_queryset(user):
     return scope_queryset(queryset, user, prefix="device").select_related(
         "device", "device__site", "device__site__region", "device__device_type",
         "device__device_type__manufacturer", "commit", "config_file", "attribution",
-        "attribution__operator", "review",
+        "attribution__operator", "observation", "review",
     )
 
 
@@ -77,6 +79,9 @@ def filter_changes(queryset, params, period=None):
         queryset = queryset.filter(Q(review__isnull=True) | Q(review__status="to_justify"))
     elif review in dict(REVIEW_FILTERS):
         queryset = queryset.filter(review__status=review)
+    source = params.get("source")
+    if source in ("junos", "syslog", "radius", "tacacs", "other"):
+        queryset = queryset.filter(attribution__source_kind=source)
     attribution = params.get("attribution")
     if attribution == "none" or params.get("sans_attribution") == "1":
         queryset = queryset.filter(Q(attribution__isnull=True) | Q(attribution__level="unidentified"))

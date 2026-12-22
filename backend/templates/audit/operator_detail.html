@@ -4,12 +4,20 @@
 {% block content %}
 <nav aria-label="Fil d'Ariane" class="mb-2 flex items-center gap-1 text-xs text-ink-muted"><a class="hover:text-primary" href="{% url 'audit:operators' %}">Intervenants</a>{% icon "chevron-right" "h-3 w-3" %}<span>{{ operator.display_name }}</span></nav>
 <div class="card mb-4 flex flex-wrap items-center gap-4 p-5">
-    <span class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-lg font-semibold text-primary dark:bg-primary/15 dark:text-primary-200">{{ operator.display_name|first|upper }}</span>
-    <div class="min-w-0 flex-1"><h1 class="text-2xl font-bold tracking-tight">{{ operator.display_name }}</h1>
+    <span class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-lg font-semibold text-primary dark:bg-primary/15 dark:text-primary-200">{{ operator.initials }}</span>
+    <div class="min-w-0 flex-1"><h1 class="text-2xl font-bold tracking-tight">{{ operator.display_name }} {% if operator.suggested %}<span class="badge-neutral">Nom suggéré</span>{% endif %}</h1>
         <p class="mt-1 flex flex-wrap gap-x-3 text-sm text-ink-muted"><span>{{ operator.team|default:"Équipe non renseignée" }}</span><span>Comptes réseau : {% for a in accounts %}<span class="mono">{{ a.username }}</span>{% if not forloop.last %}, {% endif %}{% empty %}aucun{% endfor %}</span>{% if operator.user %}<span>Compte portail : {{ operator.user.get_username }}</span>{% endif %}</p></div>
     <div class="flex gap-2">{% if operator.is_demo %}<span class="badge-accent">Intervenant fictif (démonstration)</span>{% endif %}{% if operator.is_active %}<span class="badge-success">Actif</span>{% else %}<span class="badge-neutral">Inactif</span>{% endif %}</div>
 </div>
 <form method="get" class="mb-4 flex flex-wrap items-end gap-3">{% include "components/period_filter.html" %}<button class="btn-secondary" type="submit">{% icon "filter" %}Appliquer</button></form>
+{% if observed.total %}
+<section class="card p-4 mb-4 text-sm">
+<h2 class="card-title">{{ observed.total }} commit{{ observed.total|pluralize }} identifié{{ observed.total|pluralize }} sur équipement</h2>
+<p>{{ observed.first|dt:"s" }} – {{ observed.last|dt:"s" }} · {{ observed.devices }} équipement(s) · {{ observed.sites }} site(s) · {{ observed.regions }} région(s)</p>
+<p>Justifications validées {{ observed.validated }} · Sans validation {{ observed.remaining }}</p>
+<details><summary class="cursor-pointer text-primary">Répartition par jour et heure de Kinshasa</summary>
+<p>Jour ISO (lundi = 1) {% for row in observed.days %} · {{ row.slot }} ({{ row.n }}){% endfor %}</p>
+<p>Heure {% for row in observed.hours %} · {{ row.slot }} h ({{ row.n }}){% endfor %}</p></details></section>{% endif %}
 <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
     <div class="kpi"><span class="kpi-label">{% icon "git-commit-horizontal" %}Changements attribués</span><span class="kpi-value">{{ change_total|nb }}</span><span class="kpi-sub">{{ period.label }}</span></div>
     <div class="kpi"><span class="kpi-label">{% icon "badge-check" "text-success" %}Confirmés</span><span class="kpi-value">{{ level_counts.confirmed|default:0 }}</span></div>
@@ -31,7 +39,7 @@
 <div class="mt-4 grid grid-cols-1 gap-4 2xl:grid-cols-2">
 <section class="card overflow-hidden" aria-labelledby="t-chg"><div class="card-header"><h2 id="t-chg" class="card-title">Historique des changements</h2></div>
 {% if changes %}<div class="table-wrap"><table class="table"><thead><tr><th scope="col">Détection</th><th scope="col">Équipement</th><th scope="col">Attribution</th><th scope="col">Intervention</th><th scope="col">Justification</th></tr></thead><tbody>
-{% for v in changes %}<tr><td class="whitespace-nowrap"><a class="hover:text-primary" href="{% url 'configurations:change' v.pk %}">{{ v.committed_at|dt }}</a>{% if perms.configurations.compare_versions and v.change_type != "deleted" %}<a class="block text-primary" href="{% url 'devices:tab' v.device_id 'comparaison' %}?a={{ v.pk }}">Comparer</a>{% endif %}</td><td><a class="text-primary hover:underline" href="{% url 'devices:detail' v.device.pk %}">{{ v.device }}</a></td><td>{% badge "attribution" v.attribution.level %}</td><td class="whitespace-nowrap text-xs">{{ v.attribution.intervention_at|dt|default:"—" }}</td><td>{% include "configurations/_review.html" %}</td></tr>{% endfor %}
+{% for v in changes %}<tr><td class="whitespace-nowrap"><a class="hover:text-primary" href="{% url 'configurations:change' v.pk %}">{{ v.committed_at|dt }}</a>{% if perms.configurations.compare_versions and v.change_type != "deleted" %}<a class="block text-primary" href="{% url 'devices:tab' v.device_id 'comparaison' %}?a={{ v.pk }}">Comparer</a>{% endif %}</td><td>{% if v.device.site.region %}<a class="text-primary" href="{% querystring region=v.device.site.region_id site=None modifications=None %}">{{ v.device.site.region }}</a> / {% endif %}{% if v.device.site %}<a class="text-primary" href="{% querystring site=v.device.site_id modifications=None %}">{{ v.device.site }}</a> / {% endif %}<a class="text-primary hover:underline" href="{% url 'devices:detail' v.device.pk %}">{{ v.device }}</a></td><td>{% badge "attribution" v.attribution.level %}</td><td class="whitespace-nowrap text-xs">{% if v.attribution.level == "equipment" %}Junos · {{ v.observation.at|dt:"s" }}{% else %}{{ v.attribution.intervention_at|dt|default:"—" }}{% endif %}</td><td>{% include "configurations/_review.html" %}</td></tr>{% endfor %}
 </tbody></table></div>{% if changes.has_other_pages %}
 <nav class="flex items-center justify-between gap-2 p-4 text-sm" aria-label="Pages de la section {{ changes.paginator.count }} entrées">
 {% if changes.has_previous %}<a class="btn-secondary btn-sm" href="{% querystring modifications=changes.previous_page_number %}#t-chg">{% icon "chevron-left" %}Précédente</a>{% endif %}
@@ -66,4 +74,4 @@
 {% else %}{% include "components/empty.html" with icon="file-check" title="Aucune justification" %}{% endif %}</section>
 {% for id, spec in specs.items %}{% with "spec-"|add:id as sid %}{{ spec|json_script:sid }}{% endwith %}{% endfor %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'vendor/chart.umd.min.js' %}"></script><script src="{% static 'js/charts.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% asset 'vendor/chart.umd.min.js' %}"></script><script src="{% asset 'js/charts.js' %}"></script>{% endblock %}

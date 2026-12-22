@@ -1,5 +1,6 @@
 """Ressources statiques : locales, complètes et compatibles avec le stockage de production."""
 
+import os
 import re
 import shutil
 import tempfile
@@ -9,6 +10,8 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management import call_command
 from django.test import SimpleTestCase, override_settings
+
+from core.assets import asset
 
 STATIC = Path(settings.BASE_DIR) / "static"
 
@@ -22,6 +25,13 @@ class StaticAssetsTests(SimpleTestCase):
             "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"}}
         with override_settings(STATIC_ROOT=target, STORAGES=storages):
             call_command("collectstatic", "--noinput", verbosity=0, stdout=StringIO())
+            for item in ("css/app.css", "js/app.js", "img/icons.svg"):
+                self.assertRegex(asset(item), r"\.[a-f0-9]{12}\.\w+\?v=\d+$")
+            response = self.client.get(asset("css/app.css"), HTTP_ACCEPT_ENCODING="gzip")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers.get("Content-Encoding"), "gzip")
+            self.assertIn("immutable", response.headers["Cache-Control"])
+            response.close()
         self.assertTrue((Path(target) / "staticfiles.json").exists())
 
     def test_no_external_resources(self):
@@ -39,3 +49,23 @@ class StaticAssetsTests(SimpleTestCase):
             used |= set(re.findall(r'\{% icon "([a-z0-9-]+)"', path.read_text(encoding="utf-8")))
         self.assertTrue(used)
         self.assertEqual(used - available, set())
+
+
+class AssetTests(SimpleTestCase):
+    def test_development_versions(self):
+        with tempfile.TemporaryDirectory() as directory, override_settings(DEBUG=True, STATICFILES_DIRS=[directory]):
+            path = Path(directory) / "sample.js"
+            path.write_text("x")
+            first = asset("sample.js?mode=1#test")
+            self.assertRegex(first, r"mode=1&v=\d+#test$")
+            self.assertEqual(first, asset("sample.js?mode=1#test"))
+            path.write_text("xx")
+            os.utime(path, (100, 100))
+            self.assertNotEqual(first, asset("sample.js?mode=1#test"))
+            self.assertEqual(asset("unknown.svg"), "/static/unknown.svg")
+            os.utime(path, (0, 0))
+            fallback = asset("sample.js")
+            self.assertEqual(fallback, asset("sample.js"))
+            path.write_text("yyy")
+            os.utime(path, (0, 0))
+            self.assertNotEqual(fallback, asset("sample.js"))

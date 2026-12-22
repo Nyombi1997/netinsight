@@ -11,4 +11,4 @@
 {% if rows %}{% include "devices/_zone_table.html" with label="Site" level="site" %}{% else %}{% include "components/empty.html" with icon="building-2" title="Aucun site" %}{% endif %}</section>
 {% for id, spec in specs.items %}{% with "spec-"|add:id as sid %}{{ spec|json_script:sid }}{% endwith %}{% endfor %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'vendor/chart.umd.min.js' %}"></script><script src="{% static 'js/charts.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% asset 'vendor/chart.umd.min.js' %}"></script><script src="{% asset 'js/charts.js' %}"></script>{% endblock %}

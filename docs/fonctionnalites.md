@@ -355,3 +355,24 @@ sont jamais simulées.
   (limite de 5 Mo par version).
 - Notifications calculées à la demande (pas de push en temps réel).
 - Carte géographique et POP : non disponibles dans les sources.
+
+## Parcours Junos en 0.3.3
+
+Dans le journal, ouvrir les filtres avancés, choisir la source « Dernier
+commit Junos » et le niveau « Dernier commit équipement identifié ». Le
+détail dépliable au clavier montre le compte, l’heure locale, la détection
+et le délai. La présence d’un compte ne confirme aucune modification précise.
+[Les règles](attribution.md) précisent comment lire les conflits.
+
+Ouvrir le nom de l’intervenant pour consulter ses comptes et sa répartition
+horaire. Les compteurs Junos et les graphiques des confirmations sont séparés.
+Dans l’historique, sélectionner une région puis un site pour affiner la liste.
+Ouvrir un équipement puis ses versions et « Comparer ». Depuis la fiche
+équipement, l’onglet Intervenants permet de revenir au profil.
+Le comparateur garde les totaux sur le contenu masqué et calcule un second
+écart en retirant la première ligne quand les deux en-têtes sont reconnus.
+« Métadonnée seule » ne permet aucune conclusion sur les valeurs masquées.
+
+Le chargement d’une page récupère ses nouvelles ressources avec une URL
+versionnée. Le tableau de bord continue son actualisation métier indépendante.
+Un onglet déjà ouvert doit être rechargé normalement pour recevoir le nouveau code.

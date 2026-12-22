@@ -28,7 +28,7 @@
 
     <section class="card" aria-labelledby="t-attr"><div class="card-header"><div><h2 id="t-attr" class="card-title">Intervenant</h2><p class="card-subtitle">Preuves techniques et validations documentées</p></div>{% include "configurations/_attribution.html" %}</div>
     <div class="space-y-3 p-5 text-sm">
-        {% if not logging_sources %}
+        {% if not logging_sources and not attribution %}
         <div class="alert-info">{% icon "unplug" "mt-0.5" %}<span><strong>Source de journalisation non configurée.</strong> Aucune source Syslog, TACACS+ ou RADIUS n'est active. L'auteur technique du commit Git Oxidized et le dernier utilisateur connecté au portail ne sont jamais considérés comme responsables.</span></div>
         {% elif not perms.audit.view_changeattribution %}
         <p class="text-ink-muted">Les preuves d’attribution sont réservées aux profils habilités.</p>
@@ -39,7 +39,7 @@
             <div><dt>Niveau</dt><dd>{% badge "attribution" attribution.level %}</dd></div>
             <div><dt>Intervenant</dt><dd>{% if attribution.operator %}<a class="text-primary hover:underline" href="{% url 'audit:operator_detail' attribution.operator.pk %}">{{ attribution.operator }}</a>{% else %}<span class="missing">Non déterminé</span>{% endif %}</dd></div>
             <div><dt>Compte réseau</dt><dd class="mono">{{ attribution.account_name|missing:"—" }}</dd></div>
-            <div><dt>Source</dt><dd>{{ attribution.source_kind|missing:"—" }} · {{ attribution.get_method_display }}{% if attribution.is_demo %} <span class="badge-accent">fictif</span>{% endif %}</dd></div>
+            <div><dt>Source</dt><dd>{{ attribution.get_source_kind_display|missing:"—" }} · {{ attribution.get_method_display }}{% if attribution.is_demo %} <span class="badge-accent">fictif</span>{% endif %}</dd></div>
         </dl>
         {% if attribution.evidence %}<div><p class="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">Éléments de justification</p><ul class="list-disc space-y-1 pl-5">{% for e in attribution.evidence %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
         {% if events %}<div class="table-wrap rounded-lg border border-line dark:border-night-700"><table class="table"><thead><tr><th scope="col">Date</th><th scope="col">Événement</th><th scope="col">Compte</th><th scope="col">Origine</th><th scope="col">Source</th></tr></thead><tbody>{% for e in events %}<tr><td class="whitespace-nowrap">{{ e.occurred_at|dt:"s" }}</td><td>{% badge "access" e.kind %}</td><td class="mono">{{ e.account_name }}</td><td class="mono">{{ e.source_address|missing:"—" }}</td><td>{{ e.source.name }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}

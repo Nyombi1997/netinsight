@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Max, Min, Q
 from django.db.models.functions import ExtractHour, ExtractIsoWeekDay
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -24,6 +24,7 @@ from .forms import DecisionForm, JustificationForm, MaintenanceWindowForm
 from .models import (AuditEvent, ChangeAttribution, ChangeReview, ChangeReviewTransition, DeviceAccessEvent,
                      LogSource, MaintenanceWindow, Operator)
 from .services import log_event
+from .visibility import visible_operators
 
 
 # --- Changements à justifier ------------------------------------------------------
@@ -239,7 +240,7 @@ def operator_list(request):
     period = parse_period(request.GET, default="30j")
     events = _operator_events(request, period)
     changes = _operator_changes(request, period)
-    operators = Operator.objects.all()
+    operators = visible_operators(request.user)
     selected = int_param(request.GET, "agent")
     team = (request.GET.get("equipe") or "").strip()[:100]
     if selected:
@@ -255,7 +256,8 @@ def operator_list(request):
     ch = {r["attribution__operator"]: r for r in changes.filter(attribution__operator__in=operators)
           .values("attribution__operator").annotate(
               confirmed=Count("id", filter=Q(attribution__level="confirmed")),
-              uncertain=Count("id", filter=Q(attribution__level__in=("correlated", "to_verify"))))}
+              identified=Count("id", filter=Q(attribution__level="equipment")),
+              uncertain=Count("id", filter=Q(attribution__level__in=("correlated", "to_verify", "conflict"))))}
     # Les connexions et les changements peuvent concerner des équipements différents.
     accessed = events.filter(account__operator__in=operators).order_by().values_list(
         "account__operator_id", "device_id", "device__site_id")
@@ -276,7 +278,7 @@ def operator_list(request):
     rows = []
     for op in operators.order_by("display_name"):
         e, c = ev.get(op.pk, {}), ch.get(op.pk, {})
-        rows.append({"op": op, "logins": e.get("logins", 0), "failures": e.get("failures", 0),
+        rows.append({"op": op, "identified": c.get("identified", 0), "logins": e.get("logins", 0), "failures": e.get("failures", 0),
                      "confirmed": c.get("confirmed", 0), "uncertain": c.get("uncertain", 0),
                      "devices": device_counts[op.pk], "sites": len(sites[op.pk]),
                      "off_hours": off.get(op.pk, 0)})
@@ -310,8 +312,8 @@ def operator_list(request):
         "rows": rows, "period": period, "periods": PERIODS, "specs": visible_specs(specs), "zone_rows": zone_rows,
         "sources": LogSource.objects.order_by("name"),
         "logging_sources": LogSource.objects.filter(is_enabled=True).exists(),
-        "all_operators": Operator.objects.order_by("display_name"),
-        "teams": Operator.objects.exclude(team="").values_list("team", flat=True).distinct().order_by("team"),
+        "all_operators": visible_operators(request.user).order_by("display_name"),
+        "teams": visible_operators(request.user).exclude(team="").values_list("team", flat=True).distinct().order_by("team"),
         "regions": Region.objects.filter(sites__devices__in=devices).distinct().order_by("name"),
         "device_choices": devices.only("pk", "name").order_by("name", "pk"),
         "sites": Site.objects.filter(devices__in=devices).distinct().order_by("name"),
@@ -321,13 +323,22 @@ def operator_list(request):
 
 @require_perm("audit.view_operator")
 def operator_detail(request, pk):
-    operator = get_object_or_404(Operator, pk=pk)
+    operator = get_object_or_404(visible_operators(request.user), pk=pk)
     period = parse_period(request.GET, default="90j")
     events = _operator_events(request, period).filter(account__operator=operator).select_related(
         "device", "device__site", "source").order_by("-occurred_at")
     changes = (_operator_changes(request, period).filter(attribution__operator=operator)
                .order_by("-committed_at"))
     confirmed = changes.filter(attribution__level="confirmed")
+    identified = changes.filter(attribution__level="equipment").order_by()
+    observed = identified.aggregate(first=Min("observation__at"), last=Max("observation__at"),
+        devices=Count("device", distinct=True), sites=Count("device__site", distinct=True),
+        regions=Count("device__site__region", distinct=True),
+        validated=Count("id", filter=Q(review__status="validated")), total=Count("id"))
+    observed["remaining"] = observed["total"] - observed["validated"]
+    for key, field in (("hours", ExtractHour), ("days", ExtractIsoWeekDay)):
+        observed[key] = identified.annotate(slot=field("observation__at")).values("slot").annotate(
+            n=Count("pk")).order_by("slot")
     devices = (confirmed.values("device", "device__name", "device__site__name")
                .annotate(n=Count("id"), last=Max("committed_at")).order_by("-n", "device"))
     tz = timezone.get_current_timezone()
@@ -366,6 +377,7 @@ def operator_detail(request, pk):
                          [r["n"] for r in rows], "Confirmées", horizontal=True)
     return render(request, "audit/operator_detail.html", {
         "totals": totals,
+        "observed": observed,
         "operator": operator, "accounts": operator.accounts.all(), "period": period, "periods": PERIODS,
         "events_page": paginate(request, events), "page_sizes": PAGE_SIZES,
         "changes": Paginator(changes, 25).get_page(request.GET.get("modifications")),

@@ -131,7 +131,7 @@ TEST_RUNNER = "core.test_runner.PortalTestRunner"
 # Identité visuelle (les noms techniques restent « config-portal »).
 PORTAL_NAME = "NetInsight"
 PORTAL_PUBLISHER = "Liquid IT"
-PORTAL_VERSION = "0.3.2"
+PORTAL_VERSION = "0.3.3"
 
 # Authentification
 

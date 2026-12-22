@@ -18,4 +18,4 @@
 {% if document %}{% include "configurations/_code.html" %}{% else %}<div class="p-5">{% include "configurations/_reader_status.html" %}</div>{% endif %}
 </section>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/diff.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% asset 'js/diff.js' %}"></script>{% endblock %}

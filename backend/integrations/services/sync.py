@@ -301,6 +301,16 @@ def run_sync(connectors, sources=None, full=False, dry_run=False, trigger=SyncRu
                     transaction.set_rollback(True)
                 return report
             report = _execute(sources, connectors, full, trigger, dry_run=False)
+            if (not connectors.is_demo and not settings.DEMO_MODE and settings.OXIDIZED_GIT_PATH
+                    and {Source.GIT, Source.MATCHING} <= {step.source for step in report.steps
+                                                        if step.status == SyncStep.Status.SUCCESS}):
+                from audit.discovery import analyse
+                try:
+                    result = analyse(incremental=True)
+                    if result["errors"]:
+                        logger.warning("Versions non analysées : %d", result["errors"])
+                except Exception:
+                    logger.warning("Analyse des en-têtes interrompue, reprise au prochain passage.")
             if report.totals()["created"]:
                 refresh_statistics()
             return report

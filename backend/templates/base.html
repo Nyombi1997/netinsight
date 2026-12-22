@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <title>{% block title %}{% endblock %} | {{ portal_name }} by {{ portal_publisher }}</title>
-    <script src="{% static 'js/theme.js' %}"></script>
-    <link rel="stylesheet" href="{% static 'css/app.css' %}">
-    <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
+    <script src="{% asset 'js/theme.js' %}"></script>
+    <link rel="stylesheet" href="{% asset 'css/app.css' %}">
+    <link rel="icon" type="image/svg+xml" href="{% asset 'img/favicon.svg' %}">
 </head>
-<body class="flex min-h-full flex-col" data-static-icons="{% static 'img/icons.svg' %}">
+<body class="flex min-h-full flex-col" data-static-icons="{% asset 'img/icons.svg' %}">
 <a href="#contenu" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-primary">Aller au contenu</a>
 
 <header class="sticky top-0 z-30 border-b border-line bg-white dark:border-night-700 dark:bg-night-900/95">
@@ -135,7 +135,7 @@
     </div>
 </footer>
 
-<script src="{% static 'js/app.js' %}"></script>
+<script src="{% asset 'js/app.js' %}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

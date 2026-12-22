@@ -9,7 +9,7 @@
         <tbody>{% for o in operators %}<tr><td><a class="font-medium text-primary hover:underline" href="{% url 'audit:operator_detail' o.operator %}">{{ o.operator__display_name }}</a></td><td>{% badge "attribution" o.level %}</td><td class="num">{{ o.n }}</td><td class="whitespace-nowrap">{{ o.last|dt }}</td></tr>{% endfor %}</tbody>
     </table></div>
     {% elif logging_sources %}{% include "components/empty.html" with icon="user-x" title="Aucun intervenant identifié" text="Aucun changement de cet équipement n'a pu être rapproché d'une connexion journalisée." %}
-    {% else %}<div class="p-5"><div class="alert-info">{% icon "unplug" "mt-0.5" %}<span>Source de journalisation non configurée : les intervenants ne peuvent pas être identifiés.</span></div></div>{% endif %}
+    {% else %}<div class="p-5"><div class="alert-info">{% icon "unplug" "mt-0.5" %}<span>Source de journalisation non configurée et aucun dernier commit attribué.</span></div></div>{% endif %}
 </section>
 <section class="card" aria-labelledby="t-acc">
     <div class="card-header"><div><h2 id="t-acc" class="card-title">Comptes réseau observés</h2><p class="card-subtitle">Connexions journalisées sur l'équipement</p></div></div>

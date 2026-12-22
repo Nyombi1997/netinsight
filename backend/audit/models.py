@@ -124,7 +124,9 @@ class LogSource(models.Model):
 
 
 class Operator(models.Model):
-    """Intervenant (agent ou ingénieur) identifié par ses comptes réseau personnels."""
+    """Intervenant identifié par ses comptes réseau personnels."""
+
+    suggested = models.BooleanField(default=False)
 
     display_name = models.CharField("nom affiché", max_length=150)
     team = models.CharField("équipe", max_length=100, blank=True)
@@ -139,6 +141,10 @@ class Operator(models.Model):
     class Meta:
         verbose_name = "intervenant"
         ordering = ["display_name"]
+
+    @property
+    def initials(self):
+        return "".join(part[0] for part in self.display_name.split()[:2]).upper()
 
     def __str__(self):
         return self.display_name
@@ -209,6 +215,8 @@ class ChangeAttribution(models.Model):
     class Level(models.TextChoices):
         CONFIRMED = "confirmed", "Confirmée"
         CORRELATED = "correlated", "Corrélée"
+        EQUIPMENT = "equipment", "Dernier commit équipement identifié"
+        CONFLICT = "conflict", "Conflit"
         TO_VERIFY = "to_verify", "À vérifier"
         UNIDENTIFIED = "unidentified", "Non identifiée"
 
@@ -223,7 +231,7 @@ class ChangeAttribution(models.Model):
     operator = models.ForeignKey(Operator, verbose_name="intervenant", null=True, blank=True,
                                  on_delete=models.SET_NULL, related_name="attributions")
     account_name = models.CharField("compte réseau", max_length=150, blank=True)
-    source_kind = models.CharField("source", max_length=20, choices=LogSource.Kind.choices, blank=True)
+    source_kind = models.CharField("source", max_length=20, choices=LogSource.Kind.choices + [("junos", "Dernier commit Junos")], blank=True)
     evidence = models.JSONField("éléments de justification", default=list, blank=True)
     events = models.ManyToManyField(DeviceAccessEvent, verbose_name="événements", blank=True,
                                     related_name="attributions")
@@ -376,3 +384,21 @@ class MaintenanceWindow(models.Model):
         if now_t < self.end_time:
             return (local.weekday() - 1) % 7 in self.days
         return False
+
+
+class CommitObservation(models.Model):
+    """Preuve indépendante de la décision humaine, une lecture par version."""
+
+    version = models.OneToOneField(ConfigVersion, on_delete=models.CASCADE, related_name="observation")
+    source = models.CharField(max_length=20, default="junos")
+    proof = models.CharField(max_length=32, default="last_commit")
+    original = models.CharField(max_length=150, blank=True)
+    at = models.DateTimeField(null=True)
+    zone = models.CharField(max_length=16, default="UTC")
+    state = models.CharField(max_length=24)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def delay(self):
+        if self.at and self.at <= self.version.committed_at:
+            return self.version.committed_at - self.at

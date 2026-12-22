@@ -23,11 +23,12 @@ les règles d’attribution.
 
 ## État actuel
 
-Version de production : **v0.1.0** — version en développement local :
-**v0.3.2** en validation locale. Aucun déploiement.
-
-Cette version conserve l’interface 0.3.1. Consulter le
-[rapport 0.3.2](docs/rapport-0.3.2.md), la [politique de sécurité](docs/security.md),
+La version signalée sur la VM est **v0.3.2.1**. La **v0.3.3** est locale.
+Elle versionne les ressources par fichier et exploite le dernier commit
+Junos sans le confondre avec une attribution confirmée. Consulter les
+[règles d’attribution](docs/attribution.md), la [réanalyse en lecture
+seule](docs/synchronisation.md#réanalyse-des-attributions), le
+[rapport 0.3.3](docs/rapport-0.3.3.md), la [politique de sécurité](docs/security.md),
 la [matrice des permissions](docs/permissions.md) et la
 [liste de contrôle de production](docs/production-checklist.md).
 Les sondes publiques `/health/live/` et `/health/ready/` indiquent

@@ -88,7 +88,7 @@ def correlate(versions=None, is_demo=False):
         by_device[event.device_id].append(event)
     if versions is None:
         versions = ConfigVersion.objects.filter(commit__is_reachable=True, device_id__in=list(by_device))
-    versions = (versions.select_related("device", "commit", "config_file")
+    versions = (versions.select_related("device", "commit", "config_file", "observation")
                 .exclude(attribution__method=ChangeAttribution.Method.MANUAL))
     existing = {a.version_id: a for a in ChangeAttribution.objects.select_related("operator").filter(version__in=versions)}
 
@@ -105,6 +105,15 @@ def correlate(versions=None, is_demo=False):
             if result is None:
                 continue
             level, event, account, intervention_at, evidence, related = result
+            if current and current.level == L.CONFIRMED:
+                continue
+            observation = getattr(version, "observation", None)
+            if observation and observation.state in ("first", "identified") and level != L.CONFIRMED:
+                if not account or account.lower() != observation.original.lower():
+                    level = L.CONFLICT
+                    evidence.append("Désaccord avec le dernier commit Junos.")
+                elif current and current.level == L.EQUIPMENT:
+                    continue
             operator = event.account.operator if event is not None and event.account_id else None
             values = {"level": level, "method": ChangeAttribution.Method.AUTOMATIC, "operator": operator,
                       "account_name": account, "source_kind": event.source.kind if event else "",
@@ -114,7 +123,7 @@ def correlate(versions=None, is_demo=False):
                 current = ChangeAttribution.objects.create(version=version, **values)
                 created += 1
             elif any(getattr(current, k) != v for k, v in values.items()):
-                automatic = ChangeAttribution.objects.filter(pk=current.pk, method=ChangeAttribution.Method.AUTOMATIC)
+                automatic = ChangeAttribution.objects.filter(pk=current.pk, method=ChangeAttribution.Method.AUTOMATIC).exclude(level=L.CONFIRMED)
                 if not automatic.update(updated_at=timezone.now(), **values):
                     continue
                 updated += 1

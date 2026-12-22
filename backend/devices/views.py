@@ -161,7 +161,7 @@ def get_device(request, pk):
 
 def device_versions(device):
     return (ConfigVersion.objects.filter(device=device, commit__is_reachable=True)
-            .select_related("commit", "config_file", "attribution", "attribution__operator", "review")
+            .select_related("commit", "config_file", "attribution", "attribution__operator", "observation", "review")
             .order_by("-committed_at", "-id"))
 
 

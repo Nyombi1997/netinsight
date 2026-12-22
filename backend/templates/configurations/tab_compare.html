@@ -21,6 +21,12 @@
         {% include "configurations/_version_head.html" with ver=old label="Version précédente" ico="history" css="border-danger/30 bg-danger/5" %}
         {% include "configurations/_version_head.html" with ver=new label="Version suivante" ico="file-code" css="border-success/30 bg-success/5" %}
     </div>
+    {% if old and new and perms.audit.view_changeattribution %}
+    <div class="px-5 pb-5 text-sm">
+    {% if old.observation.original and new.observation.original %}
+    {% if old.observation.original|lower == new.observation.original|lower %}Même compte de dernier commit{% else %}Comptes de dernier commit différents{% endif %} ·
+    {% elif old.attribution.operator_id and new.attribution.operator_id %}{% if old.attribution.operator_id == new.attribution.operator_id %}Même intervenant{% else %}Intervenants différents{% endif %} · {% endif %}
+    {% if functional %}Hors en-tête Junos +{{ functional.added }} / −{{ functional.removed }}{% if functional.identical and not diff.identical %} · Métadonnée seule sur le contenu masqué{% endif %}{% endif %}</div>{% endif %}
     {% if first_version %}
     <div class="px-5 pb-5"><div class="alert-info">{% icon "info" "mt-0.5" %}<span>Aucune version précédente n'existe pour cet équipement : la première version ne peut pas être comparée. <a class="font-medium underline" href="{% url 'configurations:version' new.pk %}">Afficher cette version</a>.</span></div></div>
     {% elif not diff %}
@@ -83,4 +89,4 @@
     {% endif %}
 </section>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/diff.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% asset 'js/diff.js' %}"></script>{% endblock %}

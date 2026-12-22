@@ -280,3 +280,33 @@ et l’import du commit correspondent à des événements distincts.
 La chronologie est limitée aux observations disponibles. Le renouvellement
 de démonstration est décrit dans [demo.md](demo.md). Une synchronisation
 ordinaire ne déplace pas la date de référence.
+
+## Réanalyse des attributions
+
+Après migration, sur une installation autorisée avec le dépôt monté en lecture
+seule dans le service sync, exécuter depuis la racine du projet, dans cet ordre.
+Ces commandes sont destinées à une opération ultérieure et ne démarrent aucun
+service dépendant. Le mode démonstration et les bases ayant des synchronisations
+fictives sont refusés.
+
+```bash
+docker compose --profile sync run --rm --no-deps sync python manage.py backfill_attributions --dry-run
+docker compose --profile sync run --rm --no-deps sync python manage.py backfill_attributions --device NOM
+docker compose --profile sync run --rm --no-deps sync python manage.py backfill_attributions
+```
+
+Le nom exact cible tous les équipements homonymes. Combiner avec `--dry-run`
+pour simuler le périmètre. La simulation ne fait aucune écriture. Vérifier
+les neuf compteurs et les erreurs avant de poursuivre. Les ajouts en simulation
+sont des prévisions. Une nouvelle exécution compte les attributions existantes.
+Les erreurs de lecture ou de format sont comptées sans extrait ni nom de compte.
+
+La commande partage le verrou PostgreSQL de la synchronisation. En cas de
+concurrence, attendre sa libération. Les versions accessibles, rattachées,
+non binaires et non supprimées sont parcourues par lots de 100. Seuls les
+systèmes reconnus sont comptés. Chaque version est validée en transaction
+indépendante. Après interruption, relancer la même commande. Elle reparcourt
+l’historique et conserve les décisions existantes. Une synchronisation Git
+réussie suivie d’un rapprochement réussi traite les versions sans observation,
+y compris un éventuel retard historique. Les lectures Git en erreur restent
+éligibles au prochain passage. Aucun appel réseau supplémentaire.

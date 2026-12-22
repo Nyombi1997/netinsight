@@ -1,1 +1,31 @@
-{% if v.attribution and v.attribution.level != "unidentified" %}<div class="flex flex-col gap-0.5">{% badge "attribution" v.attribution.level %}{% if perms.audit.view_operator and v.attribution.operator %}<span class="text-xs font-medium">{{ v.attribution.operator }}</span>{% endif %}{% if perms.audit.view_changeattribution and v.attribution.account_name %}<span class="mono text-xs">{{ v.attribution.account_name }}</span>{% endif %}{% if v.attribution.intervention_at %}<span class="text-xs">{{ v.attribution.intervention_at|dt:"s" }}</span>{% endif %}</div>{% elif logging_sources %}{% badge "attribution" "unidentified" %}{% else %}{% badge "attribution" "no_source" "Source indisponible" %}{% endif %}
+<div class="flex flex-col gap-0.5 text-xs">
+{% with a=v.attribution o=v.observation %}
+{% if a and a.level != "unidentified" %}
+    {% badge "attribution" a.level %}
+    {% if perms.audit.view_operator and a.operator %}
+    <a class="flex items-center gap-2 font-medium hover:underline" href="{% url 'audit:operator_detail' a.operator.pk %}">
+        <span aria-hidden="true" class="badge-info rounded-full">{{ a.operator.initials }}</span>{{ a.operator }}
+    </a>
+    {% if a.operator.suggested %}<span class="text-ink-muted">Nom suggéré</span>{% endif %}
+    {% endif %}
+    {% if perms.audit.view_changeattribution %}
+        {% if a.source_kind != "junos" %}{{ a.get_source_kind_display }} {{ a.account_name }}{% endif %}
+        {% if a.intervention_at %}{{ a.intervention_at|dt:"s" }}{% endif %}
+    {% endif %}
+{% elif logging_sources %}{% badge "attribution" "unidentified" %}
+{% else %}{% badge "attribution" "no_source" "Source indisponible" %}{% endif %}
+{% if perms.audit.view_changeattribution and o.at %}
+<details>
+    <summary class="cursor-pointer text-primary" title="{{ o.original }} · Dernier commit Junos {{ o.at|dt:'s' }} · Détection {{ v.committed_at|dt:'s' }} · Délai {{ o.delay|default_if_none:'incohérent' }} · {{ a.get_level_display|default:'Sans attribution' }}">
+        Dernier commit Junos · {{ o.at|dt:"s" }}<span class="block mono">{{ o.original }}</span>
+    </summary>
+    <p>Détection {{ v.committed_at|dt:"s" }} · Délai {{ o.delay|default_if_none:"incohérent" }}</p>
+    {% if o.state == "unchanged" %}En-tête inchangé, sans nouvelle preuve.
+    {% elif o.state == "first" %}Première sauvegarde connue.
+    {% elif o.state != "identified" %}Preuve à vérifier.{% endif %}
+    {% if a.account_name and a.account_name|lower != o.original|lower %}Conflit de sources.{% endif %}
+    Plusieurs commits possibles entre collectes. L’auteur de chaque modification reste à établir.
+</details>
+{% endif %}
+{% endwith %}
+</div>

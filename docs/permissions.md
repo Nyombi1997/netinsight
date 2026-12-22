@@ -1,4 +1,4 @@
-# Matrice des droits du portail 0.3.2
+# Matrice des droits du portail 0.3.3
 
 Les groupes et les permissions unitaires sont définis dans
 `backend/accounts/roles.py`. Le tableau décrit les groupes standard.
@@ -15,6 +15,8 @@ Il passe par le même masquage que les autres utilisateurs.
 | Comparaison côte à côte, unifiée et résumé | Non | Oui | Oui |
 | Recherche POST dans les configurations masquées | Non | Oui | Oui |
 | CSV des équipements et des changements | Non | Oui | Oui |
+| Dernier compte Junos, nom suggéré, détail et filtre nominatif | Non | Oui | Oui |
+| Niveau d’attribution sans identité | Oui | Oui | Oui |
 | Intervenants, connexions réseau et exécutions de synchronisation | Non | Oui | Oui |
 | Justification selon l’état du changement | Non | Oui | Oui |
 | Validation ou rejet hors auto-validation | Non | Non | Oui |

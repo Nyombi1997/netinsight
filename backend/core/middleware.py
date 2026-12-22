@@ -3,6 +3,8 @@
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.utils.cache import patch_vary_headers
 
+from .assets import request_assets
+
 
 class PortalSessionMiddleware(SessionMiddleware):
     """Le polling ne constitue pas une activité de l'utilisateur."""
@@ -39,7 +41,11 @@ class SecurityHeadersMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        response = self.get_response(request)
+        token = request_assets.set({})
+        try:
+            response = self.get_response(request)
+        finally:
+            request_assets.reset(token)
         response["Cache-Control"] = "private, no-store"
         if not request.path.startswith("/admin/"):
             response.headers.setdefault("Content-Security-Policy", CSP)
