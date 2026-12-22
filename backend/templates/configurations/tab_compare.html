@@ -1,0 +1,86 @@
+{% extends "devices/_layout.html" %}
+{% load static %}
+{% block tab %}
+<section class="card overflow-hidden" aria-labelledby="t-cmp" id="comparateur" data-diff-root>
+    <div class="card-header flex-wrap">
+        <div><h2 id="t-cmp" class="card-title">Comparateur de configurations</h2><p class="card-subtitle">{{ device }} · {{ device.site|default:"Site non renseigné" }}{% if device.site.region %} · {{ device.site.region }}{% endif %} · contenus masqués côté serveur</p></div>
+        {% if diff %}<p class="flex items-center gap-3 text-sm font-semibold tabular-nums"><span class="text-success">+{{ diff.added|nb }}</span><span class="text-danger">−{{ diff.removed|nb }}</span><span class="text-xs font-normal text-ink-muted">{{ diff.blocks }} bloc{{ diff.blocks|pluralize }} de différences</span></p>{% endif %}
+    </div>
+    {% if not new %}
+    {% include "components/empty.html" with icon="git-compare" title="Aucune version à comparer" text="Aucune version de configuration n'est rattachée à cet équipement." %}
+    {% else %}
+    <form method="get" class="flex flex-wrap items-end gap-3 border-b border-line px-5 py-3 dark:border-night-700">
+        <div class="w-full min-w-0 sm:w-auto sm:flex-1"><label class="label" for="cmp-de">Version précédente (gauche)</label>
+            <select id="cmp-de" name="de" class="select w-full"><option value="">Automatique (version précédente)</option>{% for c in choices %}{% if c.change_type != "deleted" %}<option value="{{ c.pk }}" {% if old and c.pk == old.pk %}selected{% endif %}>{{ c.committed_at|dt:"s" }} · {{ c.short_hash }} · +{{ c.lines_added }}/−{{ c.lines_removed }}</option>{% endif %}{% endfor %}</select></div>
+        <div class="w-full min-w-0 sm:w-auto sm:flex-1"><label class="label" for="cmp-a">Version suivante (droite)</label>
+            <select id="cmp-a" name="a" class="select w-full">{% for c in choices %}{% if c.change_type != "deleted" %}<option value="{{ c.pk }}" {% if c.pk == new.pk %}selected{% endif %}>{{ c.committed_at|dt:"s" }} · {{ c.short_hash }} · +{{ c.lines_added }}/−{{ c.lines_removed }}</option>{% endif %}{% endfor %}</select></div>
+        <button class="btn-primary" type="submit">{% icon "git-compare" %}Comparer</button>
+        <a class="btn-ghost" href="{% url 'devices:tab' device.pk 'comparaison' %}">Dernière modification</a>
+    </form>
+    <div class="grid grid-cols-1 gap-3 px-5 py-4 md:grid-cols-2">
+        {% include "configurations/_version_head.html" with ver=old label="Version précédente" ico="history" css="border-danger/30 bg-danger/5" %}
+        {% include "configurations/_version_head.html" with ver=new label="Version suivante" ico="file-code" css="border-success/30 bg-success/5" %}
+    </div>
+    {% if first_version %}
+    <div class="px-5 pb-5"><div class="alert-info">{% icon "info" "mt-0.5" %}<span>Aucune version précédente n'existe pour cet équipement : la première version ne peut pas être comparée. <a class="font-medium underline" href="{% url 'configurations:version' new.pk %}">Afficher cette version</a>.</span></div></div>
+    {% elif not diff %}
+    <div class="px-5 pb-5">{% include "configurations/_reader_status.html" %}</div>
+    {% elif diff.identical %}
+    <div class="px-5 pb-5"><div class="alert-success">{% icon "circle-check" "mt-0.5" %}<span>Les deux versions sont identiques après masquage des secrets.</span></div></div>
+    {% else %}
+    <details class="mx-5 mb-4 text-sm" open>
+        <summary class="cursor-pointer font-semibold">Résumé des modifications</summary>
+        <p class="card-subtitle">Rapprochement limité aux directives uniques d’une même interface. Le tiret indique une absence de directive. Les valeurs d’authentification restent masquées.</p>
+        <div class="table-wrap max-h-52"><table class="table"><thead><tr><th>Modification</th><th>Avant</th><th>Après</th><th>Lignes</th></tr></thead>
+        <tbody>{% for label,before,after,count in diff.summary %}<tr><td>{{ label }}</td><td>{{ before }}</td><td>{{ after }}</td><td class="num">{{ count }}</td></tr>{% endfor %}</tbody></table></div>
+    </details>
+    <div class="sticky top-16 z-10 flex flex-wrap items-center gap-2 border-y border-line bg-white/95 px-4 py-2 backdrop-blur dark:border-night-700 dark:bg-night-900/95" role="toolbar" aria-label="Outils du comparateur">
+        <div class="inline-flex rounded-lg border border-line p-0.5 dark:border-night-700" role="group" aria-label="Mode d'affichage">
+            <button type="button" class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium" data-diff-mode="split" aria-pressed="true">{% icon "columns-2" %}Côte à côte</button>
+            <button type="button" class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium" data-diff-mode="unified" aria-pressed="false">{% icon "rows-2" %}Unifié</button>
+        </div>
+        <label class="ml-1 inline-flex items-center gap-2 text-xs"><input type="checkbox" class="checkbox" data-diff-fold checked>Masquer les lignes inchangées</label>
+        <span class="mx-1 h-5 w-px bg-line dark:bg-night-700" aria-hidden="true"></span>
+        <button type="button" class="btn-ghost btn-sm" data-diff-prev title="Différence précédente (p)">{% icon "chevron-up" %}<span class="sr-only">Différence précédente</span></button>
+        <span class="text-xs tabular-nums text-ink-muted" data-diff-position aria-live="polite">— / {{ diff.blocks }}</span>
+        <button type="button" class="btn-ghost btn-sm" data-diff-next title="Différence suivante (n)">{% icon "chevron-down" %}<span class="sr-only">Différence suivante</span></button>
+        <div class="relative ml-auto"><label class="sr-only" for="diff-search">Rechercher dans le comparateur</label><span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted">{% icon "search" %}</span><input id="diff-search" type="search" class="input h-8 w-48 pl-8 text-xs" placeholder="Rechercher" data-diff-search></div>
+        <span class="text-xs text-ink-muted" data-diff-hits aria-live="polite"></span>
+        <button type="button" class="btn-ghost btn-sm" data-fullscreen="#comparateur" title="Plein écran">{% icon "maximize" %}<span class="sr-only">Plein écran</span></button>
+    </div>
+    <div data-diff-view="split" class="diff-scroll overflow-x-auto">
+        <table class="diff diff-split w-full table-fixed">
+            <colgroup><col class="w-12"><col class="w-6"><col><col class="w-12"><col class="w-6"><col></colgroup>
+            <thead class="sr-only"><tr><th>Ligne précédente</th><th>Signe</th><th>Version précédente</th><th>Ligne suivante</th><th>Signe</th><th>Version suivante</th></tr></thead>
+            <tbody>
+            {% for r in diff.rows %}{% if r.gap_start %}<tr class="diff-fold" data-fold><td colspan="6">{% icon "unfold-vertical" "h-3 w-3" %} Lignes inchangées masquées</td></tr>{% endif %}
+            <tr class="diff-row {% if r.kind == 'equal' %}{% if not r.ctx %}diff-far{% endif %}{% else %}diff-changed{% endif %}" {% if r.first_of_block %}data-block="{{ r.block }}"{% endif %}>
+                <td class="diff-ln {% if r.kind == 'delete' or r.kind == 'replace' %}diff-del{% elif r.kind == 'insert' %}diff-empty{% endif %}">{{ r.old_no|default_if_none:"" }}</td>
+                <td class="diff-sign {% if r.kind == 'delete' or r.kind == 'replace' %}diff-del{% elif r.kind == 'insert' %}diff-empty{% endif %}">{% if r.kind == 'delete' or r.kind == 'replace' %}−{% endif %}</td>
+                <td class="diff-code {% if r.kind == 'delete' or r.kind == 'replace' %}diff-del{% elif r.kind == 'insert' %}diff-empty{% endif %}">{{ r.old_html }}</td>
+                <td class="diff-ln {% if r.kind == 'insert' or r.kind == 'replace' %}diff-add{% elif r.kind == 'delete' %}diff-empty{% endif %}">{{ r.new_no|default_if_none:"" }}</td>
+                <td class="diff-sign {% if r.kind == 'insert' or r.kind == 'replace' %}diff-add{% elif r.kind == 'delete' %}diff-empty{% endif %}">{% if r.kind == 'insert' or r.kind == 'replace' %}+{% endif %}</td>
+                <td class="diff-code {% if r.kind == 'insert' or r.kind == 'replace' %}diff-add{% elif r.kind == 'delete' %}diff-empty{% endif %}">{{ r.new_html }}</td>
+            </tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div data-diff-view="unified" class="diff-scroll overflow-x-auto" hidden>
+        <table class="diff w-full">
+            <thead class="sr-only"><tr><th>Ligne précédente</th><th>Ligne suivante</th><th>Signe</th><th>Contenu</th></tr></thead>
+            <tbody>
+            {% for r in unified %}{% if r.gap_start %}<tr class="diff-fold" data-fold><td colspan="4">{% icon "unfold-vertical" "h-3 w-3" %} Lignes inchangées masquées</td></tr>{% endif %}
+            <tr class="diff-row {% if r.kind == 'equal' %}{% if not r.ctx %}diff-far{% endif %}{% else %}diff-changed {% if r.kind == 'delete' %}diff-del{% else %}diff-add{% endif %}{% endif %}" {% if r.first_of_block %}data-block="{{ r.block }}"{% endif %}>
+                <td class="diff-ln">{{ r.old_no|default_if_none:"" }}</td><td class="diff-ln">{{ r.new_no|default_if_none:"" }}</td>
+                <td class="diff-sign">{% if r.kind == 'delete' %}−{% elif r.kind == 'insert' %}+{% endif %}</td>
+                <td class="diff-code">{% if r.kind == 'insert' %}{{ r.new_html }}{% else %}{{ r.old_html }}{% endif %}</td>
+            </tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="border-t border-line px-5 py-2 text-xs text-ink-muted dark:border-night-700">{% if masked_values %}{{ masked_values }} valeur{{ masked_values|pluralize }} sensible{{ masked_values|pluralize }} masquée{{ masked_values|pluralize }} avant comparaison. {% endif %}Consultation journalisée. Raccourcis : n / p pour naviguer entre les différences.</p>
+    {% endif %}
+    {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/diff.js' %}"></script>{% endblock %}

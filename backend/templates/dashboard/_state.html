@@ -1,0 +1,11 @@
+{% for s in sources %}
+<span class="inline-flex items-center gap-1.5 text-xs font-medium" title="{{ s.text }}{% if s.last_success_at %} · dernière réussite {{ s.last_success_at|dt }}{% endif %}{% if s.error %} · {{ s.error }}{% endif %}">
+    <span class="h-2.5 w-2.5 rounded-full {% if s.status == 'ok' %}bg-success{% elif s.status == 'error' %}bg-danger{% elif s.status == 'stale' %}bg-warning{% else %}bg-slate-400{% endif %}"></span>
+    {{ s.label }} <span {% if s.status == 'ok' %}class="sr-only"{% endif %}>{{ s.text }}</span>
+</span>
+{% endfor %}
+<span class="text-xs lg:border-l lg:border-line lg:pl-4">
+{% if last_run %}<span title="Dernière synchronisation · {{ last_run.started_at|dt:'s' }} · {{ last_run.get_status_display }}">
+<span class="sr-only">Dernière synchronisation</span>
+{% if last_run.status == "success" %}Synchronisé le {{ last_run.started_at|date:"d/m à H" }} h {{ last_run.started_at|date:"i" }}{% else %}{{ last_run.started_at|dt }} {% badge "sync" last_run.status %}{% endif %}</span>{% else %}Aucune synchronisation enregistrée{% endif %}
+</span>

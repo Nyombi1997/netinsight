@@ -1,0 +1,41 @@
+{% if page_obj.object_list %}
+<details class="p-2 text-sm" data-columns="changes" data-table="change-grid" data-default-hidden="ip,commit">
+<summary class="cursor-pointer">Colonnes</summary>
+{% if show_device %}<label><input type="checkbox" data-col-toggle="ip"> IP</label>{% endif %}
+<label><input type="checkbox" data-col-toggle="commit"> Commit</label>
+<label><input type="checkbox" data-col-toggle="type"> Type</label></details>
+<div class="table-wrap"><table class="table" id="change-grid">
+    <thead><tr>
+        {% sort_th "date" "Détection" %}
+        {% if show_device %}{% sort_th "equipement" "Équipement" %}<th data-col="ip" scope="col">IP</th>{% sort_th "site" "Site / région" %}{% endif %}
+        {% sort_th "type" "Type" "" "type" %}
+        {% sort_th "ajouts" "Ajouts" "num" %}{% sort_th "suppressions" "Suppr." "num" %}
+        <th data-col="commit" scope="col">Commit</th>
+        {% sort_th "attribution" "Intervenant / attribution" %}
+        {% sort_th "justification" "Justification" %}
+        <th scope="col" class="text-right">Actions</th>
+    </tr></thead>
+    <tbody>{% for v in page_obj %}
+    <tr data-change-row>
+        <td class="whitespace-nowrap"><a class="hover:text-primary" href="{% url 'configurations:change' v.pk %}" title="{{ v.committed_at|dt:'s' }}">{{ v.committed_at|dt }}</a></td>
+        {% if show_device %}
+        <td><a class="font-medium text-primary hover:underline" href="{% url 'devices:detail' v.device.pk %}">{{ v.device }}</a><span class="block text-xs text-ink-muted">{{ v.device.device_type|default:"" }}</span></td>
+        <td data-copy-value data-col="ip" class="mono whitespace-nowrap">{{ v.device.primary_ip|missing:"—" }}</td>
+        <td>{{ v.device.site|missing:"—" }}{% if v.device.site.region %}<span class="block text-xs text-ink-muted">{{ v.device.site.region }}</span>{% endif %}</td>
+        {% endif %}
+        <td data-col="type">{% badge "change" v.change_type %}</td>
+        <td class="num text-success">+{{ v.lines_added|nb }}</td>
+        <td class="num text-danger">−{{ v.lines_removed|nb }}</td>
+        <td data-copy-value data-col="commit" class="mono text-xs">{{ v.short_hash }}</td>
+        <td>{% include "configurations/_attribution.html" %}</td>
+        <td>{% include "configurations/_review.html" %}</td>
+        <td class="whitespace-nowrap text-right">
+            <a class="btn-ghost btn-sm" href="{% url 'configurations:change' v.pk %}" title="Détails du changement">{% icon "info" %}<span class="sr-only">Détails</span></a>
+            {% if can_compare and v.change_type != "deleted" %}<a class="btn-secondary btn-sm" href="{% url 'devices:tab' v.device_id 'comparaison' %}?a={{ v.pk }}">{% icon "git-compare" %}Comparer</a>{% endif %}
+        </td>
+    </tr>{% endfor %}</tbody>
+</table></div>
+{% include "components/pagination.html" with noun="changements" %}
+{% else %}
+{% include "components/empty.html" with icon="git-commit-horizontal" title="Aucun changement" text="Aucun changement de configuration ne correspond aux critères." %}
+{% endif %}

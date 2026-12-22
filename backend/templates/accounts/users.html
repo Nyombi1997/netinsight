@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Utilisateurs{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div><h1 class="text-2xl font-bold tracking-tight lg:text-[28px]">Utilisateurs</h1><p class="mt-1 text-sm text-ink-muted">Comptes du portail, profils (Lecteur, Ingénieur, Administrateur) et périmètres.</p></div>
+    <a class="btn-primary" href="{% url 'accounts:user_add' %}">{% icon "user-plus" %}Nouveau compte</a>
+</div>
+<form method="get" class="card mb-4 flex flex-wrap items-end gap-3 p-4">
+    <div><label class="label" for="f-q">Recherche</label><input id="f-q" name="q" type="search" class="input w-64" maxlength="100" placeholder="Identifiant, nom, e-mail" value="{{ request.GET.q|default:'' }}"></div>
+    <div><label class="label" for="f-p">Profil</label><select id="f-p" name="profil" class="select"><option value="">Tous</option>{% for r in roles %}<option value="{{ r }}" {% if request.GET.profil == r %}selected{% endif %}>{{ r }}</option>{% endfor %}<option value="aucun" {% if request.GET.profil == "aucun" %}selected{% endif %}>Sans profil</option></select></div>
+    <div><label class="label" for="f-e">État</label><select id="f-e" name="etat" class="select"><option value="">Tous</option><option value="actifs" {% if request.GET.etat == "actifs" %}selected{% endif %}>Actifs</option><option value="inactifs" {% if request.GET.etat == "inactifs" %}selected{% endif %}>Désactivés</option></select></div>
+    <button class="btn-primary" type="submit">{% icon "filter" %}Filtrer</button><a class="btn-ghost" href="{% url 'accounts:users' %}">Réinitialiser</a>
+</form>
+<div class="card overflow-hidden">
+{% if page_obj.object_list %}
+<div class="table-wrap"><table class="table">
+    <thead><tr><th scope="col">Utilisateur</th><th scope="col">Profil</th><th scope="col">État</th><th scope="col">Dernière connexion</th><th scope="col">Créé le</th><th scope="col" class="text-right">Actions</th></tr></thead>
+    <tbody>{% for u in page_obj %}
+    <tr>
+        <td><div class="flex items-center gap-3"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-50 text-xs font-semibold text-primary dark:bg-primary/15 dark:text-primary-200">{{ u|initials }}</span><div class="min-w-0"><p class="font-medium">{{ u|display_name }}</p><p class="mono text-xs text-ink-muted">{{ u.get_username }}{% if u.email %} · {{ u.email }}{% endif %}</p></div></div></td>
+        <td>{% if u.portal_role %}<span class="{% if u.portal_role == 'Administrateur' %}badge-accent{% elif u.portal_role == 'Ingénieur' %}badge-info{% else %}badge-neutral{% endif %}">{{ u.portal_role }}</span>{% else %}<span class="badge-warning">Sans profil</span>{% endif %}{% if u.is_superuser %} <span class="badge-neutral" title="Superutilisateur Django">{% icon "shield" "h-3 w-3" %}Superutilisateur</span>{% endif %}</td>
+        <td>{% if u.is_active %}<span class="badge-success">Actif</span>{% else %}<span class="badge-neutral">Désactivé</span>{% endif %}</td>
+        <td class="whitespace-nowrap">{{ u.last_login|dt|default:"Jamais" }}</td>
+        <td class="whitespace-nowrap text-xs">{{ u.date_joined|dt:"d" }}</td>
+        <td class="whitespace-nowrap text-right">
+            {% if not u.is_superuser or user.is_superuser %}<a class="btn-ghost btn-sm" href="{% url 'accounts:user_edit' u.pk %}">{% icon "pencil" %}Modifier</a><a class="btn-ghost btn-sm" href="{% url 'accounts:user_password' u.pk %}" title="Réinitialiser le mot de passe">{% icon "key-round" %}<span class="sr-only">Mot de passe</span></a>{% endif %}
+            {% if perms.audit.view_auditevent %}<a class="btn-ghost btn-sm" href="{% url 'accounts:user_activity' u.pk %}" title="Activité">{% icon "activity" %}<span class="sr-only">Activité</span></a>{% endif %}
+        </td>
+    </tr>{% endfor %}</tbody>
+</table></div>
+{% include "components/pagination.html" with noun="comptes" %}
+{% else %}{% include "components/empty.html" with icon="users" title="Aucun compte" %}{% endif %}
+</div>
+{% endblock %}

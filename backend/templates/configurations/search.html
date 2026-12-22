@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Recherche dans les configurations{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Recherche dans les configurations" subtitle="Recherche sur la dernière version importée des configurations, après masquage des secrets. Le terme recherché n'est pas conservé en clair dans le journal d'audit." %}
+<form method="post" class="card mb-4 flex flex-wrap items-end gap-3 p-4" role="search">{% csrf_token %}
+    <div><label class="label" for="s-type">Type</label><select id="s-type" name="type" class="select">{% for k, l in modes.items %}<option value="{{ k }}" {% if mode == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="min-w-0 flex-1"><label class="label" for="s-q">Recherche</label><input id="s-q" name="q" type="search" class="input" maxlength="100" required minlength="1" autocomplete="off" placeholder="ex. 10.20.30.1, Gi0/1, VLAN 120, nom de client"></div>
+    <button class="btn-primary" type="submit" data-loading>{% icon "search" %}Rechercher</button>
+</form>
+{% if reader_mode == "disabled" %}
+<div class="alert-info mb-4">{% icon "lock" "mt-0.5" %}<span>Lecture des configurations désactivée dans cet environnement : la recherche n'est pas disponible.</span></div>
+{% endif %}
+{% if error %}<div class="alert-warning mb-4" role="alert">{% icon "triangle-alert" "mt-0.5" %}<span>{{ error }}</span></div>{% endif %}
+{% if term and not error %}
+<div class="card overflow-hidden">
+    <div class="card-header"><div><h2 class="card-title">{{ rows|length|nb }} résultat{{ rows|length|pluralize }}</h2><p class="card-subtitle">{{ searched_files|nb }} configuration{{ searched_files|pluralize }} parcourue{{ searched_files|pluralize }} en {{ duration|floatformat:2 }} s{% if blocked_count %} · {{ blocked_count }} configuration{{ blocked_count|pluralize }} exclue{{ blocked_count|pluralize }} (lecture ou masquage impossible){% endif %}</p></div></div>
+    {% if truncated %}<div class="px-5 pt-3"><p class="alert-warning text-xs">{% icon "triangle-alert" "mt-0.5" %}<span>Résultats limités à {{ max_results }} lignes ou interrompus par le délai maximum : précisez la recherche.</span></p></div>{% endif %}
+    {% if rows %}
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th scope="col">Équipement</th><th scope="col">Site</th><th scope="col" class="num">Ligne</th><th scope="col">Extrait masqué</th><th scope="col">Version</th><th scope="col" class="text-right">Lien</th></tr></thead>
+        <tbody>{% for r in rows %}
+        <tr>
+            <td><a class="font-medium text-primary hover:underline" href="{% url 'devices:detail' r.device.pk %}">{{ r.device }}</a></td>
+            <td>{{ r.device.site|missing:"—" }}</td>
+            <td class="num mono">{{ r.line }}</td>
+            <td class="max-w-xl"><code class="mono block truncate text-xs" title="{{ r.excerpt }}">{{ r.excerpt|mask_html }}</code></td>
+            <td class="whitespace-nowrap text-xs">{% if r.version %}<span class="mono">{{ r.version.short_hash }}</span><span class="block text-ink-muted">{{ r.version.committed_at|dt }}</span>{% else %}<span class="missing">—</span>{% endif %}</td>
+            <td class="text-right">{% if r.version %}<a class="btn-ghost btn-sm" href="{% url 'configurations:version' r.version.pk %}#L{{ r.line }}">{% icon "file-code" %}Ouvrir</a>{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}{% include "components/empty.html" with icon="search-x" title="Aucun résultat" text="Aucune ligne ne correspond à la recherche dans les configurations autorisées." %}{% endif %}
+</div>
+{% elif not term %}
+<div class="card">{% include "components/empty.html" with icon="file-search" title="Recherchez une adresse IP, un VLAN, une interface ou un client" text="Les secrets sont masqués avant la recherche : ils ne peuvent ni être trouvés ni apparaître dans les extraits." %}</div>
+{% endif %}
+{% endblock %}

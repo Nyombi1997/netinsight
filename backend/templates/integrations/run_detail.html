@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Synchronisation du {{ run.started_at|dt }}{% endblock %}
+{% block content %}
+<nav aria-label="Fil d'Ariane" class="mb-2 flex items-center gap-1 text-xs text-ink-muted"><a class="hover:text-primary" href="{% url 'integrations:runs' %}">Synchronisations</a>{% icon "chevron-right" "h-3 w-3" %}<span>{{ run.started_at|dt }}</span></nav>
+<div class="mb-5 flex flex-wrap items-center gap-3"><h1 class="text-2xl font-bold tracking-tight">Synchronisation du {{ run.started_at|dt:"s" }}</h1>{% badge "sync" run.status %}{% if run.is_demo %}<span class="badge-accent">Démonstration</span>{% endif %}</div>
+<div class="card mb-4"><dl class="dl-grid p-5">
+    <div><dt>Début</dt><dd>{{ run.started_at|dt:"s" }}</dd></div><div><dt>Fin</dt><dd>{{ run.finished_at|dt:"s"|default:"—" }}</dd></div>
+    <div><dt>Sources</dt><dd>{{ run.sources }}{% if run.full %} (complète){% endif %}</dd></div><div><dt>Déclenchement</dt><dd>{{ run.get_trigger_display }}</dd></div>
+    <div><dt>Analysés / créés / modifiés / inchangés</dt><dd class="tabular-nums">{{ run.analysed }} / {{ run.created }} / {{ run.updated }} / {{ run.unchanged }}</dd></div><div><dt>Anomalies ouvertes</dt><dd>{{ run.anomalies }}</dd></div>
+</dl>{% if run.error_message %}<div class="border-t border-line p-5 dark:border-night-700"><div class="alert-danger">{% icon "circle-x" "mt-0.5" %}<pre class="whitespace-pre-wrap break-words font-sans text-sm">{{ run.error_message }}</pre></div></div>{% endif %}</div>
+<section class="card overflow-hidden" aria-labelledby="t-st"><div class="card-header"><h2 id="t-st" class="card-title">Étapes</h2></div>
+{% if steps %}<div class="table-wrap"><table class="table"><thead><tr><th scope="col">Source</th><th scope="col">Statut</th><th scope="col">Début</th><th scope="col" class="num">Analysés</th><th scope="col" class="num">Créés</th><th scope="col" class="num">Modifiés</th><th scope="col" class="num">Anomalies</th><th scope="col">Détails</th></tr></thead><tbody>
+{% for s in steps %}<tr><td class="font-medium">{{ s.get_source_display }}</td><td>{% badge "sync" s.status %}</td><td class="whitespace-nowrap">{{ s.started_at|dt:"s" }}</td><td class="num">{{ s.analysed }}</td><td class="num">{{ s.created }}</td><td class="num">{{ s.updated }}</td><td class="num">{{ s.anomalies }}</td><td class="max-w-md text-xs">{% if s.error_message %}<p class="text-danger">{{ s.error_message }}</p>{% endif %}{% for k, v in s.details.items %}<span class="mr-2 inline-block text-ink-muted"><span class="font-medium">{{ k }}</span> : {{ v }}</span>{% endfor %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}{% include "components/empty.html" with icon="list" title="Aucune étape" %}{% endif %}</section>
+{% endblock %}

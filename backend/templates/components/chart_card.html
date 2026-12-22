@@ -1,0 +1,20 @@
+<section class="card flex flex-col {{ css|default:'' }}" aria-labelledby="titre-{{ id }}">
+    <div class="card-header">
+        <div class="min-w-0">
+            <h2 id="titre-{{ id }}" class="card-title">{{ title }}</h2>
+            {% if subtitle %}<p class="card-subtitle">{{ subtitle }}</p>{% endif %}
+        </div>
+        <button type="button" class="btn-ghost btn-sm ml-auto" data-expand-chart aria-label="Plein écran · {{ title }}">{% icon "maximize" %}</button>
+        <button type="button" class="btn-ghost btn-sm" data-chart-table-toggle="{{ id }}" aria-pressed="false" title="Afficher les données sous forme de tableau">{% icon "table" %}<span class="sr-only">Tableau</span></button>
+    </div>
+    <div class="card-body flex-1" data-chart-box>
+        {% if id == "outcomes" %}<div class="outcome-plot">{% endif %}
+        <div class="chart-box {{ height|default:'' }}">
+            <canvas data-chart="{{ id }}" role="img" aria-label="{{ title }}"></canvas>
+            <div data-chart-empty hidden class="empty absolute inset-0">{% icon "chart-no-axes-column" "h-6 w-6 text-slate-300" %}<span>{{ empty|default:"Aucune donnée sur la période sélectionnée." }}</span></div>
+        </div>
+        {% if id == "outcomes" %}<div data-outcome-legend></div></div>{% endif %}
+        <div data-chart-table="{{ id }}" hidden class="mt-4"></div>
+        {% if note %}<p class="mt-3 text-xs text-ink-muted dark:text-night-400">{{ note }}</p>{% endif %}
+    </div>
+</section>

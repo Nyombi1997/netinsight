@@ -1,0 +1,15 @@
+<h2 class="card-title mt-4">Activité et traçabilité</h2>
+<p class="card-subtitle">Détections Git · {{ period.label }} sauf fenêtres glissantes et indicateurs de supervision instantanés.</p>
+<div class="secondary-metrics mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+    {% for k in kpis_secondary %}{% include "components/kpi.html" %}{% endfor %}
+</div>
+
+<div class="flex flex-wrap gap-2 mt-3">{% for label,value,url in trace %}
+<a class="btn-secondary relative group" href="{{ url }}" aria-describedby="trace-{{ forloop.counter }}">{{ label }} <strong>{{ value }}</strong>
+<span role="tooltip" id="trace-{{ forloop.counter }}" class="absolute top-full left-0 z-20 hidden max-w-full whitespace-normal rounded-lg bg-navy p-2 text-xs text-white group-hover:block group-focus:block">Versions Git rattachées · {{ period.label }} · périmètre filtré.
+{% if label == "Sans justification" %}Aucune déclaration ou état à justifier.
+{% elif label == "Sans attribution" %}Aucun auteur identifié malgré une source active.
+{% elif label == "Détections hors horaires" %}Heure Git hors plage ouvrée.
+{% elif label == "Intervenants confirmés distincts" %}Un compte intervenant par personne confirmée, indépendamment du nombre de changements.
+{% else %}Heure réelle connue et confirmée hors plage ouvrée.{% endif %}</span></a>{% endfor %}
+{% if not has_logs %}<span class="text-sm">Journalisation · Indisponible</span>{% endif %}</div>

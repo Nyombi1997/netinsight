@@ -60,6 +60,9 @@ services:
       HOME: /tmp
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY manquant dans .env.local}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-True}
+      PORTAL_HTTPS: ${PORTAL_HTTPS:-false}
+      TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
       DJANGO_TIME_ZONE: ${DJANGO_TIME_ZONE:-Africa/Kinshasa}
       POSTGRES_DB: ${POSTGRES_DB}
@@ -73,6 +76,12 @@ services:
       APP_ENV: ${APP_ENV:-development}
       DEMO_MODE: ${DEMO_MODE:-true}
       DEMO_GIT_PATH: ${DEMO_GIT_PATH:-}
+      # Consultation des configurations masquées : vide = lecture locale du
+      # dépôt de démonstration (DEMO_MODE), sinon disabled / local / remote.
+      CONFIG_READER_MODE: ${CONFIG_READER_MODE:-}
+      CONFIG_SEARCH_MAX_RESULTS: ${CONFIG_SEARCH_MAX_RESULTS:-200}
+      CONFIG_SEARCH_TIMEOUT: ${CONFIG_SEARCH_TIMEOUT:-8}
+      AUDIT_TRUSTED_PROXY_COUNT: ${AUDIT_TRUSTED_PROXY_COUNT:-0}
       # Aucune variable d'intégration ni jeton NetBox pour le service web :
       # ils sont réservés au service de synchronisation.
 
@@ -80,6 +89,13 @@ services:
     # compte sans reconstruire l'image.
     volumes:
       - ./backend:/app
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client,os; c=http.client.HTTPConnection('127.0.0.1',8090,timeout=4); c.request('GET','/health/ready/',headers={'Host':os.environ['DJANGO_ALLOWED_HOSTS'].split(',')[0]}); exit(c.getresponse().status!=200)"]
+      interval: 30s
+      timeout: 6s
+      start_period: 45s
+      retries: 3
 
     ports:
       - "127.0.0.1:${DEV_APP_PORT:-8095}:8090"
@@ -91,6 +107,7 @@ services:
     networks:
       - dev_network
 
+    cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
 
@@ -139,6 +156,7 @@ services:
     networks:
       - dev_network
 
+    cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
 

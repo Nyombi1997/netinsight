@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ site }}{% endblock %}
+{% block content %}
+<nav aria-label="Fil d'Ariane" class="mb-2 flex items-center gap-1 text-xs text-ink-muted"><a class="hover:text-primary" href="{% url 'devices:zones' %}">Analyse par zone</a>{% icon "chevron-right" "h-3 w-3" %}{% if site.region %}<a class="hover:text-primary" href="{% url 'devices:region' site.region.pk %}">{{ site.region }}</a>{% icon "chevron-right" "h-3 w-3" %}{% endif %}<span>{{ site }}</span></nav>
+{% include "components/page_header.html" with title=site.name subtitle="Équipements du site et derniers changements" %}
+<div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div class="kpi"><span class="kpi-label">{% icon "server" %}Équipements</span><span class="kpi-value">{{ devices|length }}</span></div>
+    <a class="kpi" href="{% url 'configurations:changes' %}{% querystring site=site.pk periode="30j" %}"><span class="kpi-label">{% icon "git-commit-horizontal" %}Changements (30 j)</span><span class="kpi-value">{{ changes_30d|nb }}</span></a>
+    <a class="kpi" href="{% url 'devices:anomalies' %}{% querystring site=site.pk %}"><span class="kpi-label">{% icon "triangle-alert" %}Anomalies ouvertes</span><span class="kpi-value">{{ open_anomalies }}</span></a>
+    <div class="kpi"><span class="kpi-label">{% icon "map-pin" %}Région</span><span class="kpi-value text-lg">{{ site.region|default:"—" }}</span></div>
+</div>
+<div class="grid grid-cols-1 gap-4 2xl:grid-cols-2">
+<section class="card" aria-labelledby="t-eq"><div class="card-header"><h2 id="t-eq" class="card-title">Équipements</h2></div>
+{% if devices %}<div class="table-wrap"><table class="table" data-local-table><thead><tr><th scope="col">Nom</th><th scope="col">IP</th><th scope="col">Modèle</th><th scope="col">Statut</th><th scope="col">Dernière sauvegarde</th></tr></thead><tbody>
+{% for d in devices %}<tr><td><a class="font-medium text-primary hover:underline" href="{% url 'devices:detail' d.pk %}">{{ d }}</a></td><td class="mono">{{ d.primary_ip|missing:"—" }}</td><td>{{ d.device_type|missing:"—" }}</td><td>{% badge "device" d.status %}</td><td class="whitespace-nowrap">{% if d.last_success_at %}{{ d.last_success_at|dt }}{% else %}<span class="missing">—</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}{% include "components/empty.html" with icon="server-off" title="Aucun équipement" %}{% endif %}</section>
+<section class="card" aria-labelledby="t-lc"><div class="card-header"><h2 id="t-lc" class="card-title">Derniers changements</h2></div>
+{% if latest_changes %}<ul class="divide-y divide-line dark:divide-night-700">{% for v in latest_changes %}<li class="flex items-center gap-3 px-5 py-2.5 text-sm"><span class="whitespace-nowrap text-xs text-ink-muted">{{ v.committed_at|dt }}</span><a class="font-medium text-primary hover:underline" href="{% url 'configurations:change' v.pk %}">{{ v.device }}</a><span class="ml-auto whitespace-nowrap text-xs"><span class="text-success">+{{ v.lines_added }}</span> <span class="text-danger">−{{ v.lines_removed }}</span></span></li>{% endfor %}</ul>
+{% else %}{% include "components/empty.html" with icon="git-commit-horizontal" title="Aucun changement" %}{% endif %}</section>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+<div class="table-wrap"><table class="table" data-local-table>
+    <thead><tr><th scope="col">{{ label }}</th><th scope="col" class="num">Équipements</th><th scope="col" class="num">Supervisés</th><th scope="col">Couverture</th><th scope="col" class="num">Échecs de collecte</th><th scope="col" class="num">Jamais sauvegardés</th><th scope="col" class="num">Changements (30 j)</th><th scope="col" class="num">Intervenants</th><th scope="col" class="num">Anomalies</th></tr></thead>
+    <tbody>{% for r in rows %}
+    <tr>
+        <td class="font-medium">{% if r.id %}<a class="text-primary hover:underline" href="{% if level == 'region' %}{% url 'devices:region' r.id %}{% else %}{% url 'devices:site' r.id %}{% endif %}{% querystring %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+        <td class="num">{{ r.total|nb }}</td><td class="num">{{ r.supervised|nb }}</td>
+        <td class="min-w-[8rem]"><div class="flex items-center gap-2"><div class="progress"><span style="width: {{ r.coverage|default:0|floatformat:0 }}%"></span></div><span class="w-12 text-right text-xs tabular-nums">{{ r.coverage|pct:0 }}</span></div></td>
+        <td class="num {% if r.failures %}font-semibold text-danger{% endif %}">{{ r.failures }}</td>
+        <td class="num {% if r.never %}text-danger{% endif %}">{{ r.never }}</td>
+        <td class="num">{{ r.changes|nb }}</td><td class="num">{{ r.operators }}</td>
+        <td class="num {% if r.anomalies %}text-warning{% endif %}">{{ r.anomalies }}</td>
+    </tr>{% endfor %}</tbody>
+</table></div>

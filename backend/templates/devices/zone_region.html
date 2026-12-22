@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ region }}{% endblock %}
+{% block content %}
+<nav aria-label="Fil d'Ariane" class="mb-2 flex items-center gap-1 text-xs text-ink-muted"><a class="hover:text-primary" href="{% url 'devices:zones' %}">Analyse par zone</a>{% icon "chevron-right" "h-3 w-3" %}<span>{{ region }}</span></nav>
+{% include "components/page_header.html" with title=region.name subtitle="Sites de la région, classés par échecs puis par changements" %}
+<div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+    {% include "components/chart_card.html" with id="zone_failures" title="Échecs de collecte par site" empty="Aucun échec de collecte dans cette région." %}
+    {% include "components/chart_card.html" with id="zone_changes" title="Changements par site" subtitle="30 derniers jours" empty="Aucun changement sur 30 jours." %}
+</div>
+<section class="card mt-4" aria-labelledby="t-sites"><div class="card-header"><h2 id="t-sites" class="card-title">Sites</h2><a class="btn-secondary btn-sm" href="{% url 'devices:list' %}?region={{ region.pk }}">Équipements de la région {% icon "arrow-right" %}</a></div>
+{% if rows %}{% include "devices/_zone_table.html" with label="Site" level="site" %}{% else %}{% include "components/empty.html" with icon="building-2" title="Aucun site" %}{% endif %}</section>
+{% for id, spec in specs.items %}{% with "spec-"|add:id as sid %}{{ spec|json_script:sid }}{% endwith %}{% endfor %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/chart.umd.min.js' %}"></script><script src="{% static 'js/charts.js' %}"></script>{% endblock %}

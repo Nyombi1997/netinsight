@@ -271,3 +271,12 @@ historique réécrit.
   `Africa/Kinshasa` (dates enregistrées en UTC).
 - Validé uniquement sur des données fictives et des simulations : la
   première synchronisation réelle doit commencer par un `--dry-run`.
+
+## Interprétation des dates en 0.3.1
+
+Le tableau de bord lit les agrégats PostgreSQL sans interroger Git.
+Une tentative Oxidized, la dernière réussite connue, une détection Git
+et l’import du commit correspondent à des événements distincts.
+La chronologie est limitée aux observations disponibles. Le renouvellement
+de démonstration est décrit dans [demo.md](demo.md). Une synchronisation
+ordinaire ne déplace pas la date de référence.

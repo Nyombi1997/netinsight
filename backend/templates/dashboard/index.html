@@ -1,80 +1,92 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
-    <title>Tableau de bord | Config Portal</title>
+{% extends "base.html" %}
+{% block title %}Tableau de bord{% endblock %}
+{% block content %}
+<form method="get" class="mb-4 flex flex-wrap items-center gap-3" aria-label="Filtres du tableau de bord" data-dashboard-form>
+    <h1 class="mr-auto flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight lg:text-3xl 3xl:text-4xl">Tableau de bord
+        {% if demo_active %}<span class="rounded-lg bg-primary-100 px-3 py-1 text-sm font-semibold tracking-normal text-primary-600" title="Données réseau fictives">Démo<span class="sr-only"> · Démonstration</span></span>{% endif %}
+    </h1>
+    <div class="flex flex-wrap items-center gap-3" data-panel="state">{% include "dashboard/_state.html" %}</div>
+    <button type="button" class="btn-secondary btn-icon" data-dashboard-refresh data-url="{% url 'dashboard_data' %}" title="Actualiser les indicateurs" aria-label="Actualiser les indicateurs">{% icon "rotate-cw" %}</button>
+    {% include "components/period_filter.html" %}
+    <button type="button" class="btn-secondary" data-filters-toggle aria-controls="advanced" aria-expanded="{% if filters.active or period.key == 'perso' %}true{% else %}false{% endif %}">{% icon "sliders-horizontal" %}Filtres</button>
+    <div id="advanced" class="card flex w-full flex-wrap items-end gap-3 p-4" {% if not filters.active and period.key != 'perso' %}hidden{% endif %}>
+    <div>
+        <label class="label" for="f-region">Région</label>
+        <select id="f-region" name="region" class="select min-w-[10rem]">
+            <option value="">Toutes</option>
+            {% for r in regions %}<option value="{{ r.pk }}" {% if filters.region == r.pk %}selected{% endif %}>{{ r.name }}</option>{% endfor %}
+        </select>
+    </div>
+    <div>
+        <label class="label" for="f-site">Site</label>
+        <select id="f-site" name="site" class="select min-w-[10rem]">
+            <option value="">Tous</option>
+            {% for s in sites %}<option value="{{ s.pk }}" {% if filters.site == s.pk %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+        </select>
+    </div>
+    <div>
+        <label class="label" for="f-constructeur">Constructeur</label>
+        <select id="f-constructeur" name="constructeur" class="select min-w-[10rem]">
+            <option value="">Tous</option>
+            {% for m in manufacturers %}<option value="{{ m.pk }}" {% if filters.manufacturer == m.pk %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+        </select>
+    </div>
+    {% include "components/device_filter.html" %}
+    <div class="flex gap-2">
+        <button class="btn-primary" type="submit">{% icon "filter" %}Appliquer</button>
+        <a class="btn-ghost" href="{% url 'dashboard' %}">Réinitialiser</a>
+    </div>
+    {% if period.error %}<p class="w-full text-xs text-danger">{{ period.error }}</p>{% endif %}
+    </div>
+    <span class="sr-only" role="status" data-refresh-message></span>
+</form>
+<div data-panel="summary">{% include "dashboard/_summary.html" %}</div>
+<div class="overview-plots">
+    {% if period.key == "24h" or period.key == "aujourdhui" %}
+    {% include "components/chart_card.html" with id="changes_per_day" title="Changements par heure" %}
+    {% elif period.key == "90j" %}
+    {% include "components/chart_card.html" with id="changes_per_day" title="Changements par tranche de 7 jours" %}
+    {% elif specs.changes_per_day.categoryLabel == "Mois" %}
+    {% include "components/chart_card.html" with id="changes_per_day" title="Changements par mois" %}
+    {% else %}
+    {% include "components/chart_card.html" with id="changes_per_day" title="Changements par jour" %}
+    {% endif %}
+    {% include "components/chart_card.html" with id="outcomes" title="Dernières collectes" %}
+</div>
+<div data-panel="collections">{% include "dashboard/_collections.html" %}</div>
+<div data-panel="secondary">{% include "dashboard/_secondary.html" %}</div>
+<div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
+    {% include "components/chart_card.html" with id="collections" title="Évolution des collectes" subtitle="Résultats Oxidized observés à chaque synchronisation" css="xl:col-span-2" %}
+    <section class="card flex flex-col" aria-labelledby="titre-status">
+        <div class="card-header">
+            <div><h2 id="titre-status" class="card-title">Statuts des sauvegardes</h2><p class="card-subtitle">Statut consolidé des équipements (hors archivés)</p></div>
+            <button type="button" class="btn-ghost btn-sm ml-auto" data-expand-chart aria-label="Plein écran · Statuts">{% icon "maximize" %}</button>
+            <button type="button" class="btn-ghost btn-sm" data-chart-table-toggle="status" aria-pressed="false">{% icon "table" %}<span class="sr-only lg:not-sr-only">Tableau</span></button>
+        </div>
+        <div class="card-body flex-1" data-chart-box>
+            <div class="chart-box"><canvas data-chart="status" role="img" aria-label="Répartition des statuts des sauvegardes"></canvas><div data-chart-empty hidden class="empty absolute inset-0">Aucun équipement.</div></div>
+            <div data-chart-table="status" hidden class="mt-4"></div>
+        </div>
+    </section>
 
-    <style>
-        body {
-            background: #071525;
-            color: #e2e8f0;
-            font-family: system-ui, sans-serif;
-            padding: 40px;
-        }
+    <div data-panel="hours">{% include "dashboard/_hours.html" %}</div>
+    {% include "components/chart_card.html" with id="top_devices" title="Top 10 des équipements les plus modifiés" subtitle=period.label height="!h-80" %}
+    {% include "components/chart_card.html" with id="by_site" title="Changements par site" subtitle="10 sites les plus actifs" height="!h-80" %}
+    {% include "components/chart_card.html" with id="by_region" title="Changements par région" subtitle=period.label height="!h-80" %}
+    {% include "components/chart_card.html" with id="by_manufacturer" title="Changements par constructeur" subtitle=period.label %}
+    {% include "components/chart_card.html" with id="hours" title="Répartition des modifications selon les heures" subtitle="Heure de détection, fuseau Africa/Kinshasa" %}
+    {% if perms.audit.view_operator %}
+    {% include "components/chart_card.html" with id="operators" title="Interventions confirmées par intervenant" %}
+    {% include "components/chart_card.html" with id="interventions" title="Interventions confirmées par heure réelle" %}
+    {% endif %}
+    {% include "components/chart_card.html" with id="weekdays" title="Activité par jour de la semaine" subtitle=period.label %}
+</div>
 
-        main {
-            max-width: 900px;
-            margin: auto;
-        }
-
-        h1 {
-            color: #38d9c5;
-        }
-
-        section {
-            background: #102338;
-            padding: 30px;
-            border-radius: 16px;
-            margin-top: 30px;
-        }
-
-        button, a {
-            display: inline-block;
-            background: #38d9c5;
-            color: #06201f;
-            padding: 12px 20px;
-            border: none;
-            border-radius: 8px;
-            font-weight: 600;
-            cursor: pointer;
-            text-decoration: none;
-        }
-
-        form {
-            margin-top: 20px;
-        }
-    </style>
-</head>
-
-<body>
-    <main>
-        <h1>Config Portal</h1>
-
-        <section>
-            <h2>Bienvenue, {{ user.username }}</h2>
-
-            <p>Votre connexion est établie.</p>
-
-            <p>
-                La synchronisation des équipements
-                sera disponible prochainement.
-            </p>
-
-            {% if user.is_staff %}
-                <a href="{% url 'admin:index' %}">
-                    Administration
-                </a>
-            {% endif %}
-
-            <form method="post" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit">
-                    Se déconnecter
-                </button>
-            </form>
-        </section>
-    </main>
-</body>
-</html>
+<div data-panel="tables">{% include "dashboard/_tables.html" %}</div>
+{% for id, spec in specs.items %}{% with "spec-"|add:id as sid %}{{ spec|json_script:sid }}{% endwith %}{% endfor %}
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'vendor/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/charts.js' %}"></script>
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}

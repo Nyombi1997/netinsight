@@ -1,0 +1,8 @@
+{% extends "devices/_layout.html" %}
+{% block tab %}
+<section class="card" aria-labelledby="t-an">
+    <div class="card-header"><h2 id="t-an" class="card-title">Anomalies de l'équipement</h2></div>
+    {% if anomalies %}{% include "devices/_anomaly_table.html" with rows=anomalies %}
+    {% else %}{% include "components/empty.html" with icon="shield-check" title="Aucune anomalie" text="Aucune anomalie de synchronisation n'a été détectée pour cet équipement." %}{% endif %}
+</section>
+{% endblock %}

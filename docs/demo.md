@@ -58,8 +58,13 @@ démonstration.
 
 Généré par `integrations/demo/dataset.py` avec une graine fixe : deux
 exécutions produisent exactement les mêmes données et les mêmes hashes
-Git. Date d'ancrage par défaut : 15/12/2026 (`--anchor-date` pour la
-changer, puis `--reset`).
+Git pour une même référence et une même version du générateur.
+À la première création, la référence est l’heure UTC courante à la minute.
+`--anchor-date AAAA-MM-JJ` impose une date à 06 h UTC. Les appels suivants
+reprennent la référence enregistrée dans le dépôt fictif. Les dépôts de
+la 0.3.0 conservent leur calendrier. Le nouveau générateur positionne
+le dernier changement neuf heures avant la référence et privilégie des
+agents différents selon le quart de la journée à Kinshasa.
 
 | Élément | Volume |
 |---|---|
@@ -84,6 +89,43 @@ la documentation (RFC 5737 : `192.0.2.0/24`, `198.51.100.0/24`,
 pseudo-secrets (`DEMO-NOT-A-SECRET`, valeur témoin dans `vars`) servent à
 vérifier qu'aucun contenu ni secret n'atteint la base.
 
+### Enrichissements 0.3.0
+
+Un second générateur à graine fixe (`EXTRA_SEED`) enrichit les contenus
+sans modifier la séquence principale (volumes et scénarios inchangés) :
+
+- syntaxes de secrets supplémentaires (`enable secret 5`,
+  `tacacs-server … key 7`) pour tester le masquage ;
+- sous-interfaces de services clients (`CLIENT-ALPHA-MINES REF-C12345`…)
+  pour la recherche par client ;
+- changements de débit (`bandwidth`), mises hors service / remises en
+  service d'interfaces, nouveaux services clients, changements de
+  description et renommages de VLAN, en plus des ajouts et suppressions
+  de VLAN et d'ACL existants.
+
+Après la synchronisation, `seed_demo` crée une **activité fictive**
+(`integrations/demo/activity.py`), désactivable par `--no-activity` :
+
+- 2 sources de journalisation fictives et actives : « TACACS+
+  (démonstration) » et « Syslog (démonstration) » ;
+- 6 agents fictifs (« Agent démo Alpha » … « Agent démo Foxtrot »),
+  avec comptes réseau personnels `demo.alpha` … et zones de prédilection ;
+- pour chaque changement, des événements d'accès déterministes :
+  commande avec identifiant lié au commit et au fichier (preuve fictive),
+  session seule (corrélée), deux comptes (à vérifier), aucun événement
+  (non identifiée), tentatives échouées ;
+- des justifications fictives (tickets `DEMO-CHG-xxxx`) dans tous les
+  statuts (en attente, validé, rejeté, hors fenêtre, non applicable),
+  environ un tiers des changements restant « à justifier » ;
+- une fenêtre de maintenance « Maintenance nocturne (démonstration) »
+  (22:00–05:00).
+
+Toutes ces lignes portent `is_demo=True`. L'activité est reproductible
+(graines dérivées du hash du commit et du chemin) et idempotente
+(identifiants externes déterministes). **Les connexions au portail ne
+sont jamais simulées** : le journal d'audit ne contient que des
+événements réels.
+
 ## Résultat attendu
 
 Premier import :
@@ -101,11 +143,38 @@ rapprochement : 39 correspondances + 1 équipement non référencé.)
 
 Seconde synchronisation : 0 création, 0 modification.
 
+Le tableau de bord compte 228 équipements actifs, soit les 227 équipements
+NetBox et un nœud non référencé. Sur 39 nœuds Oxidized, 38 ont une
+association active. Le dernier résultat est connu pour les 39, dont 37
+réussites (94,87 %). Le filtre de périmètre ne retient que les
+associations actives. Les dates sont fixes, donc les cartes 24 h et
+7 jours peuvent valoir zéro. Choisir « Tout l’historique » pour explorer
+le jeu complet.
+
 Statuts : 34 succès, 2 échecs, 2 correspondances à vérifier,
 189 non supervisés, 1 non référencé.
 Anomalies ouvertes (9) : nom en doublon, association par nom normalisé,
 association par nom et IP, IP seule, non référencé, 2 équipements sans
 configuration, 2 historiques orphelins.
+
+Activité fictive (premier import) : environ 718 événements d'accès,
+272 attributions et 213 justifications ; 0 création à l'exécution
+suivante.
+
+### Renouvellement explicite
+
+Uniquement après autorisation de remplacement, en développement local,
+avec DEMO_MODE activé et sans intégrations réelles, lancer la commande
+ci-dessous et saisir `RENOUVELER`. Sans confirmation, le traitement s’arrête.
+La commande accepte une date fixe en complément de `--reset`.
+
+```bash
+docker compose -f docker-compose.dev.yml --env-file .env.local \
+    exec web python manage.py seed_demo --reset
+```
+
+Les anciennes versions deviennent inaccessibles (historique réécrit,
+anomalie `history_rewritten`) mais restent conservées en base.
 
 ## Réinitialiser les données de démonstration
 

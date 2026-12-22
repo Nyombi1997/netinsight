@@ -1,3 +1,4 @@
+from django.core.exceptions import ImproperlyConfigured
 import os
 from pathlib import Path
 from datetime import timedelta
@@ -38,7 +39,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    "core.middleware.SecurityHeadersMiddleware",
+    "core.middleware.PortalSessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -60,7 +62,9 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.context_processors.portal",
             ],
+            "builtins": ["django.templatetags.static", "core.templatetags.portal"],
         },
     },
 ]
@@ -75,6 +79,7 @@ DATABASES = {
         "PASSWORD": os.environ["POSTGRES_PASSWORD"],
         "HOST": os.environ["POSTGRES_HOST"],
         "PORT": os.environ["POSTGRES_PORT"],
+        "OPTIONS": {"connect_timeout": 4},
         "CONN_MAX_AGE": 60,
         "CONN_HEALTH_CHECKS": True,
     }
@@ -119,6 +124,14 @@ STORAGES = {
 }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Les tests n'exigent pas collectstatic (stockage simple pendant les tests).
+TEST_RUNNER = "core.test_runner.PortalTestRunner"
+
+# Identité visuelle (les noms techniques restent « config-portal »).
+PORTAL_NAME = "NetInsight"
+PORTAL_PUBLISHER = "Liquid IT"
+PORTAL_VERSION = "0.3.2"
 
 # Authentification
 
@@ -217,6 +230,31 @@ SYNC_INTERVAL_MINUTES = int(os.environ.get("SYNC_INTERVAL_MINUTES") or 10)
 # contre une réponse partielle ou vide).
 SYNC_MAX_REMOVAL_RATIO = _env_float("SYNC_MAX_REMOVAL_RATIO", 0.2)
 
+# Lecture des versions de configuration (profil Ingénieur).
+#
+# - "local"    : lecture directe d'un dépôt Git monté en lecture seule
+#                (CONFIG_READER_GIT_PATH, ou DEMO_GIT_PATH en démonstration) ;
+# - "remote"   : service interne dédié (config-reader) joint par HTTP ; le
+#                service web ne monte alors aucun dépôt ;
+# - "disabled" : consultation indisponible (valeur par défaut en production).
+# Le contenu est toujours masqué avant de quitter le lecteur.
+
+CONFIG_READER_MODE = (os.environ.get("CONFIG_READER_MODE") or (
+    "local" if DEMO_MODE and APP_ENV != "production" else "disabled"
+)).strip().lower()
+CONFIG_READER_GIT_PATH = (os.environ.get("CONFIG_READER_GIT_PATH") or "").strip()
+CONFIG_READER_URL = (os.environ.get("CONFIG_READER_URL") or "").strip().rstrip("/")
+CONFIG_READER_TOKEN = os.environ.get("CONFIG_READER_TOKEN") or ""
+CONFIG_READER_TIMEOUT = _env_float("CONFIG_READER_TIMEOUT", 10)
+# Limites de la recherche dans les configurations.
+CONFIG_SEARCH_MAX_RESULTS = int(os.environ.get("CONFIG_SEARCH_MAX_RESULTS") or 200)
+CONFIG_SEARCH_TIMEOUT = _env_float("CONFIG_SEARCH_TIMEOUT", 8)
+
+# Adresse IP des journaux d'audit : REMOTE_ADDR par défaut. Derrière un
+# proxy inverse de confiance uniquement, indiquer le nombre de proxys
+# ajoutant X-Forwarded-For (0 = en-tête ignoré).
+AUDIT_TRUSTED_PROXY_COUNT = int(os.environ.get("AUDIT_TRUSTED_PROXY_COUNT") or 0)
+
 # Journalisation : les messages des intégrations sont masqués.
 
 LOGGING = {
@@ -243,6 +281,16 @@ LOGGING = {
             "level": os.environ.get("SYNC_LOG_LEVEL", "INFO"),
             "propagate": False,
         },
+        "configurations": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "audit": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
         "urllib3": {
             "handlers": ["console"],
             "level": "WARNING",
@@ -250,3 +298,24 @@ LOGGING = {
         },
     },
 }
+
+# Les cookies sont partagés entre ports d'un même hôte.
+if APP_ENV == "development":
+    SESSION_COOKIE_NAME += "_dev"
+    CSRF_COOKIE_NAME += "_dev"
+elif (APP_ENV != "production" or DEMO_MODE or CONFIG_READER_MODE == "local"
+      or DEBUG or not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS):
+    raise ImproperlyConfigured("Paramètres de production non sûrs.")
+
+if not 0 < SESSION_COOKIE_AGE <= 1800 or not 0 < AXES_FAILURE_LIMIT <= 5:
+    raise ImproperlyConfigured("Limites de connexion invalides.")
+
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = _env_bool("PORTAL_HTTPS", False)
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in
+                        os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()]
+TRUSTED_PROXY_IPS = {ip.strip() for ip in os.getenv("TRUSTED_PROXY_IPS", "").split(",") if ip.strip()}
+if SESSION_COOKIE_SECURE and TRUSTED_PROXY_IPS:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+MIDDLEWARE.insert(0, "core.middleware.ProxyBoundary")
+for name in ("django.request", "django.security", "axes"):
+    LOGGING["loggers"][name] = {"handlers": ["console"], "level": "WARNING", "propagate": False}

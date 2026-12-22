@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Journal des changements{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Journal des changements" subtitle="Modifications de configuration détectées dans l'historique Git Oxidized. Heures affichées en Africa/Kinshasa ; la date de détection n'est pas l'heure réelle d'intervention." %}
+<div class="mb-3 flex flex-wrap items-center justify-between gap-2"><p class="text-sm">{{ totals.changes }} changements · {{ totals.commits }} commits Git · {{ totals.devices }} équipements · Horaires ouvrés {{ working_hours }}</p>{% if perms.devices.export_devices and perms.audit.view_changeattribution %}<a class="btn-secondary btn-sm" href="{% querystring export='csv' page=None %}">{% icon "download" %}Exporter le journal filtré</a>{% endif %}</div>
+{% if not logging_sources %}<div class="alert-info mb-4">{% icon "unplug" "mt-0.5" %}<span><strong>Source de journalisation non configurée.</strong> Sans Syslog, TACACS+ ou RADIUS, les intervenants ne peuvent pas être identifiés : l'auteur technique des commits Oxidized n'est jamais présenté comme intervenant.</span></div>{% endif %}
+<form method="get" class="card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6" aria-label="Filtres du journal">
+    <div class="sm:col-span-2"><label class="label" for="f-q">Recherche</label><input id="f-q" name="q" type="search" class="input" maxlength="100" placeholder="Équipement, IP, hash Git, ticket" value="{{ request.GET.q|default:'' }}"></div>
+    {% include "components/period_filter.html" %}
+    {% include "components/device_filter.html" %}
+    <input type="hidden" name="tri" value="{{ request.GET.tri|default:'' }}">
+    <div class="flex items-end gap-2 sm:col-span-2"><button class="btn-primary" type="submit">{% icon "filter" %}Filtrer</button><a class="btn-ghost" href="{% url 'configurations:changes' %}">Réinitialiser</a></div>
+    <details class="col-span-full"><summary class="cursor-pointer text-sm font-semibold text-primary dark:text-primary-200">Filtres avancés · {{ chips|length }} filtre{{ chips|pluralize }} actif{{ chips|pluralize }}</summary>
+    <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div><label class="label" for="model">Modèle</label><select class="select" id="model" name="modele"><option value="">Tous</option>{% for m in models %}<option value="{{ m.pk }}" {% if request.GET.modele == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.model }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-h">Heure de détection</label><select id="f-h" name="heure" class="select"><option value="">Toutes</option>{% for h in hours %}<option value="{{ h }}" {% if request.GET.heure == h|stringformat:"s" %}selected{% endif %}>{{ h|stringformat:"02d" }} h</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-region">Région</label><select id="f-region" name="region" class="select"><option value="">Toutes</option>{% for r in regions %}<option value="{{ r.pk }}" {% if request.GET.region == r.pk|stringformat:"s" %}selected{% endif %}>{{ r.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-site">Site</label><select id="f-site" name="site" class="select"><option value="">Tous</option>{% for s in sites %}<option value="{{ s.pk }}" {% if request.GET.site == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-c">Constructeur</label><select id="f-c" name="constructeur" class="select"><option value="">Tous</option>{% for m in manufacturers %}<option value="{{ m.pk }}" {% if request.GET.constructeur == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></div>
+    {% if operators %}<div><label class="label" for="f-i">Intervenant</label><select id="f-i" name="intervenant" class="select"><option value="">Tous</option>{% for o in operators %}<option value="{{ o.pk }}" {% if request.GET.intervenant == o.pk|stringformat:"s" %}selected{% endif %}>{{ o.display_name }}{% if o.is_demo %} (fictif){% endif %}</option>{% endfor %}</select></div>{% endif %}
+    <div><label class="label" for="f-j">Justification</label><select id="f-j" name="justification" class="select"><option value="">Toutes</option>{% for v, l in review_filters %}<option value="{{ v }}" {% if request.GET.justification == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-a">Attribution</label><select id="f-a" name="attribution" class="select"><option value="">Toutes</option>{% for v, l in attribution_filters %}<option value="{{ v }}" {% if request.GET.attribution == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-t">Type</label><select id="f-t" name="type" class="select"><option value="">Tous</option>{% for v, l in change_types %}<option value="{{ v }}" {% if request.GET.type == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-o">Hors horaires</label><select id="f-o" name="hors_horaires" class="select"><option value="">Indifférent</option><option value="detection" {% if request.GET.hors_horaires == "detection" %}selected{% endif %}>Détectés hors horaires</option><option value="intervention" {% if request.GET.hors_horaires == "intervention" %}selected{% endif %}>Intervention hors horaires (heure connue)</option></select></div>
+
+    <label class="text-sm"><input type="checkbox" name="sans_ticket" value="1" {% if request.GET.sans_ticket %}checked{% endif %}> Sans ticket</label>
+    <label class="text-sm"><input type="checkbox" name="actifs" value="1" {% if request.GET.actifs %}checked{% endif %}> Intervenants confirmés</label>
+    </div></details>
+    {% if chips %}<div class="col-span-full flex flex-wrap gap-2">{% for key,label,value,url in chips %}<a data-filter-chip="{{ key }}" class="badge-info break-all" href="?{{ url }}" aria-label="Retirer {{ label }} {{ value }}">{{ label }} · <span>{{ value }}</span> {% icon "x" %}</a>{% endfor %}</div>{% endif %}
+</form>
+
+<div class="card overflow-hidden">{% include "configurations/_change_table.html" with show_device=True %}</div>
+{% endblock %}

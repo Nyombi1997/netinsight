@@ -1,0 +1,8 @@
+{% extends "base_minimal.html" %}
+{% block title %}Page introuvable{% endblock %}
+{% block body %}
+<span class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-primary">{% icon "compass" "h-6 w-6" %}</span>
+<h1 class="text-xl font-bold">Page introuvable</h1>
+<p class="mt-2 text-sm text-ink-muted">La page demandée n'existe pas ou n'est plus disponible.</p>
+<a class="btn-primary mt-6" href="/">{% icon "layout-dashboard" %}Retour au tableau de bord</a>
+{% endblock %}

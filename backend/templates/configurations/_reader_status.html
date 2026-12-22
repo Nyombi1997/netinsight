@@ -1,0 +1,5 @@
+{% if reader_mode == "disabled" %}
+<div class="alert-info">{% icon "lock" "mt-0.5" %}<div><p class="font-medium">Lecture des configurations désactivée</p><p>Le lecteur de versions n'est pas configuré dans cet environnement (CONFIG_READER_MODE=disabled). Les métadonnées des versions restent consultables.</p></div></div>
+{% elif error %}
+<div class="alert-warning">{% icon "shield-alert" "mt-0.5" %}<div><p class="font-medium">Restitution bloquée ou indisponible</p><p>{{ error }}</p><p class="mt-1 text-xs">Par sécurité, aucun contenu n'est affiché lorsqu'un secret ne peut pas être masqué de manière fiable ou que le lecteur est indisponible.</p></div></div>
+{% endif %}

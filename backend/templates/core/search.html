@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Recherche{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Recherche" subtitle="Équipements (nom, adresse IP, numéro de série), sites et régions." %}
+<form method="post" class="card mb-4 flex flex-wrap items-end gap-3 p-4" role="search">{% csrf_token %}<div class="min-w-0 flex-1"><label class="label" for="g-q">Recherche</label><input id="g-q" name="q" type="search" class="input" maxlength="100" value="{{ term }}" autofocus></div><button class="btn-primary" type="submit">{% icon "search" %}Rechercher</button></form>
+{% if term %}
+{% if can_search_configs %}<form class="mb-4 text-sm" method="post" action="{% url 'configurations:search' %}">{% csrf_token %}<input type="hidden" name="q" value="{{ term }}"><button class="text-primary hover:underline">{% icon "file-search" "inline h-4 w-4" %} Rechercher « {{ term }} » dans les configurations masquées</button></form>{% endif %}
+<div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+<section class="card xl:col-span-2" aria-labelledby="r-d"><div class="card-header"><h2 id="r-d" class="card-title">Équipements</h2><span class="text-xs text-ink-muted">{{ device_total|default:0|nb }} résultat{{ device_total|pluralize }}</span></div>
+{% if devices %}<ul class="divide-y divide-line dark:divide-night-700">{% for d in devices %}<li><a class="flex items-center gap-3 px-5 py-2.5 hover:bg-slate-50 dark:hover:bg-night-800" href="{% url 'devices:detail' d.pk %}"><span class="font-medium text-primary">{{ d }}</span><span class="mono text-xs text-ink-muted">{{ d.primary_ip|default:"" }}</span><span class="ml-auto text-xs text-ink-muted">{{ d.site|default:"" }}</span>{% badge "device" d.status %}</a></li>{% endfor %}</ul>{% if device_total > devices|length %}<p class="border-t border-line px-5 py-2 text-xs dark:border-night-700"><a class="text-primary hover:underline" href="{% url 'devices:list' %}?q={{ term|urlencode }}">Voir les {{ device_total }} équipements dans l'inventaire</a></p>{% endif %}
+{% else %}{% include "components/empty.html" with icon="server-off" title="Aucun équipement" %}{% endif %}</section>
+<div class="space-y-4">
+<section class="card" aria-labelledby="r-s"><div class="card-header"><h2 id="r-s" class="card-title">Sites</h2></div>{% if sites %}<ul class="divide-y divide-line dark:divide-night-700">{% for s in sites %}<li><a class="block px-5 py-2.5 text-sm hover:bg-slate-50 dark:hover:bg-night-800" href="{% url 'devices:site' s.pk %}"><span class="font-medium text-primary">{{ s }}</span> <span class="text-xs text-ink-muted">{{ s.region|default:"" }}</span></a></li>{% endfor %}</ul>{% else %}<p class="px-5 py-4 text-sm text-ink-muted">Aucun site.</p>{% endif %}</section>
+<section class="card" aria-labelledby="r-r"><div class="card-header"><h2 id="r-r" class="card-title">Régions</h2></div>{% if regions %}<ul class="divide-y divide-line dark:divide-night-700">{% for r in regions %}<li><a class="block px-5 py-2.5 text-sm font-medium text-primary hover:bg-slate-50 dark:hover:bg-night-800" href="{% url 'devices:region' r.pk %}">{{ r }}</a></li>{% endfor %}</ul>{% else %}<p class="px-5 py-4 text-sm text-ink-muted">Aucune région.</p>{% endif %}</section>
+</div></div>
+{% endif %}
+{% endblock %}

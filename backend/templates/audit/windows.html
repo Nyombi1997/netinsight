@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Fenêtres de maintenance{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div><h1 class="text-2xl font-bold tracking-tight lg:text-[28px]">Fenêtres de maintenance</h1><p class="mt-1 text-sm text-ink-muted">Plages autorisées par région, par site ou pour tout le parc (heures Africa/Kinshasa). Utilisées pour qualifier les changements détectés hors fenêtre.</p></div>
+    {% if perms.audit.add_maintenancewindow %}<a class="btn-primary" href="{% url 'audit:window_add' %}">{% icon "plus" %}Nouvelle fenêtre</a>{% endif %}
+</div>
+<div class="card overflow-hidden">
+{% if windows %}
+<div class="table-wrap"><table class="table" data-local-table>
+    <thead><tr><th scope="col">Nom</th><th scope="col">Portée</th><th scope="col">Jours</th><th scope="col">Horaire</th><th scope="col">Validité</th><th scope="col">État</th>{% if can_edit %}<th scope="col" class="text-right">Actions</th>{% endif %}</tr></thead>
+    <tbody>{% for w in windows %}
+    <tr>
+        <td class="font-medium">{{ w.name }}{% if w.description %}<span class="block text-xs font-normal text-ink-muted">{{ w.description }}</span>{% endif %}</td>
+        <td>{{ w.scope_label }}</td>
+        <td class="text-xs">{{ w.days_label }}</td>
+        <td class="whitespace-nowrap">{{ w.start_time|time:"H:i" }} – {{ w.end_time|time:"H:i" }}{% if w.end_time < w.start_time %} <span class="badge-neutral">nuit</span>{% endif %}</td>
+        <td class="text-xs">{% if w.valid_from or w.valid_until %}{{ w.valid_from|date:"d/m/Y"|default:"…" }} → {{ w.valid_until|date:"d/m/Y"|default:"…" }}{% else %}Permanente{% endif %}</td>
+        <td>{% if w.is_active %}<span class="badge-success">Active</span>{% else %}<span class="badge-neutral">Inactive</span>{% endif %}</td>
+        {% if can_edit %}<td class="whitespace-nowrap text-right"><a class="btn-ghost btn-sm" href="{% url 'audit:window_edit' w.pk %}">{% icon "pencil" %}Modifier</a>{% if perms.audit.delete_maintenancewindow %}<form method="post" action="{% url 'audit:window_delete' w.pk %}" class="inline" data-confirm="Supprimer la fenêtre « {{ w.name }} » ?">{% csrf_token %}<button class="btn-ghost btn-sm text-danger" type="submit">{% icon "trash-2" %}<span class="sr-only">Supprimer</span></button></form>{% endif %}</td>{% endif %}
+    </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}{% include "components/empty.html" with icon="calendar-clock" title="Aucune fenêtre de maintenance" text="Sans fenêtre configurée, le portail ne qualifie pas les changements « hors fenêtre »." %}{% endif %}
+</div>
+{% endblock %}

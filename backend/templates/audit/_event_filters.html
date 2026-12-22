@@ -1,0 +1,8 @@
+<form method="get" class="card mb-4 flex flex-wrap items-end gap-3 p-4">
+    {% include "components/period_filter.html" %}
+    <div><label class="label" for="f-a">Action</label><select id="f-a" name="action" class="select"><option value="">Toutes</option>{% for v, l in actions %}<option value="{{ v }}" {% if request.GET.action == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-r">Résultat</label><select id="f-r" name="resultat" class="select"><option value="">Tous</option>{% for v, l in outcomes %}<option value="{{ v }}" {% if request.GET.resultat == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-u">Utilisateur</label><input id="f-u" name="utilisateur" class="input w-44" maxlength="150" value="{{ request.GET.utilisateur|default:'' }}"></div>
+    <div><label class="label" for="f-ip">Adresse IP</label><input id="f-ip" name="ip" class="input w-40" maxlength="45" placeholder="ex. 10.0." value="{{ request.GET.ip|default:'' }}"></div>
+    <button class="btn-primary" type="submit">{% icon "filter" %}Filtrer</button><a class="btn-ghost" href="{{ request.path }}">Réinitialiser</a>
+</form>

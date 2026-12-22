@@ -180,6 +180,9 @@ class Device(models.Model):
     class Meta:
         verbose_name = "équipement"
         ordering = ["name", "id"]
+        permissions = [
+            ("export_devices", "Exporter l'inventaire des équipements"),
+        ]
         indexes = [
             models.Index(fields=["site", "status"], name="device_site_status_idx"),
             models.Index(fields=["in_netbox", "status"], name="device_presence_status_idx"),

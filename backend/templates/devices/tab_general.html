@@ -1,0 +1,69 @@
+{% extends "devices/_layout.html" %}
+{% block tab %}
+<section class="card mb-4 p-4">
+<dl class="dl-grid lg:grid-cols-4">
+<div><dt>Changements sur 30 jours</dt><dd>{{ recent_count }}</dd></div>
+{% if perms.audit.view_operator %}<div><dt>Intervenants confirmés</dt><dd>{{ confirmed_count|default_if_none:"Indisponible" }}</dd></div>{% endif %}
+<div><dt>Anomalies ouvertes</dt><dd>{{ open_anomalies }}</dd></div>
+</dl>
+<div class="mt-4 flex flex-wrap gap-2">
+{% if perms.configurations.view_config_content %}<a class="btn-secondary" href="{% url 'devices:tab' device.pk 'configuration' %}">Voir la configuration</a><a class="btn-secondary" href="{% url 'devices:tab' device.pk 'versions' %}">Voir l’historique</a>{% endif %}
+{% if perms.configurations.compare_versions and device.version_count > 1 %}<a class="btn-primary" href="{% url 'devices:tab' device.pk 'comparaison' %}">Comparer les deux dernières versions</a>{% endif %}
+{% if perms.integrations.view_syncanomaly %}<a class="btn-secondary" href="{% url 'devices:tab' device.pk 'anomalies' %}">Voir les anomalies</a>{% endif %}
+</div></section>
+<section class="card mb-4 p-4"><form class="flex flex-wrap items-center gap-3" method="get"><label class="card-title" for="event">Chronologie · 50 derniers événements</label>
+<select class="select max-w-64" name="evenement" id="event"><option value="">Tous</option>{% for key,label in event_choices %}<option value="{{ key }}" {% if request.GET.evenement == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="btn-secondary">Filtrer</button></form>
+<ol class="mt-3 max-h-52 overflow-auto text-sm">{% for date,label,origin in timeline %}<li class="ml-2 border-l-2 border-primary py-2 pl-3"><time class="tabular-nums">{{ date|dt:"s" }}</time> · <strong>{{ label }}</strong> · {{ origin }}</li>{% empty %}<li>Aucun événement disponible.</li>{% endfor %}</ol></section>
+<div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+    <section class="card xl:col-span-2" aria-labelledby="t-infos">
+        <div class="card-header"><h2 id="t-infos" class="card-title">Informations techniques</h2></div>
+        <dl class="dl-grid card-body lg:grid-cols-3">
+            <div><dt>Nom</dt><dd>{{ device.name|missing }}</dd></div>
+            <div><dt>Identifiant NetBox</dt><dd>{{ device.netbox_id|missing:"Absent de NetBox" }}</dd></div>
+            <div><dt>Adresse IP principale</dt><dd class="mono">{{ device.primary_ip|missing }}</dd></div>
+            <div><dt>Adresse de collecte</dt><dd class="mono">{{ device.collection_ip|missing:"Non supervisé" }}</dd></div>
+            <div><dt>Constructeur</dt><dd>{{ device.device_type.manufacturer|missing }}</dd></div>
+            <div><dt>Modèle</dt><dd>{{ device.device_type|missing }}</dd></div>
+            <div><dt>Numéro de série</dt><dd class="mono">{{ device.serial|missing }}</dd></div>
+            <div><dt>Plateforme</dt><dd>{{ device.platform|missing }}</dd></div>
+            <div><dt>Modèle Oxidized</dt><dd>{{ device.oxidized_model|missing }}</dd></div>
+            <div><dt>Site</dt><dd>{% if device.site %}<a class="text-primary hover:underline" href="{% url 'devices:site' device.site.pk %}">{{ device.site }}</a>{% else %}<span class="missing">Non disponible</span>{% endif %}</dd></div>
+            <div><dt>Région</dt><dd>{% if device.site.region %}<a class="text-primary hover:underline" href="{% url 'devices:region' device.site.region.pk %}">{{ device.site.region }}</a>{% else %}<span class="missing">Non disponible</span>{% endif %}</dd></div>
+            <div><dt>Rôle</dt><dd>{{ device.role|missing }}</dd></div>
+            <div><dt>Statut NetBox</dt><dd>{{ device.netbox_status_label|missing }}</dd></div>
+            <div><dt>Statut de supervision</dt><dd>{% badge "device" device.status %}</dd></div>
+            <div><dt>Rapprochement</dt><dd>{{ device.get_identification_status_display }}</dd></div>
+            <div><dt>Dernière sauvegarde réussie</dt><dd>{{ device.last_success_at|dt:"s" }}</dd></div>
+            <div><dt>Durée de la dernière collecte</dt><dd>{{ device.last_collection_duration|duration }}</dd></div>
+            <div><dt>Résultat de la dernière tentative</dt><dd class="mono">{{ device.last_attempt_status|missing }}</dd></div>
+            <div><dt>Dernier changement</dt><dd>{{ device.last_change_at|dt:"s" }}</dd></div>
+            <div><dt>Nombre total de versions</dt><dd>{{ device.version_count|nb }}</dd></div>
+            <div><dt>Lignes ajoutées / supprimées</dt><dd><span class="text-success">+{{ device.lines_added_total|nb }}</span> / <span class="text-danger">−{{ device.lines_removed_total|nb }}</span></dd></div>
+        </dl>
+    </section>
+    <section class="card" aria-labelledby="t-sources">
+        <div class="card-header"><h2 id="t-sources" class="card-title">Présence dans les sources</h2></div>
+        <ul class="card-body space-y-3 text-sm">
+            <li class="flex items-center justify-between"><span class="flex items-center gap-2">{% icon "database" %}NetBox</span>{% if device.in_netbox %}<span class="badge-success">Présent</span>{% else %}<span class="badge-neutral">{% if device.netbox_missing_since %}Absent depuis le {{ device.netbox_missing_since|dt:"d" }}{% else %}Absent{% endif %}</span>{% endif %}</li>
+            <li class="flex items-center justify-between"><span class="flex items-center gap-2">{% icon "hard-drive-download" %}Oxidized</span>{% if device.in_oxidized %}<span class="badge-success">Supervisé</span>{% else %}<span class="badge-neutral">Non supervisé</span>{% endif %}</li>
+            <li class="flex items-center justify-between"><span class="flex items-center gap-2">{% icon "git-branch" %}Git</span>{% if device.in_git %}<span class="badge-success">Configuration présente</span>{% else %}<span class="badge-neutral">Aucune configuration courante</span>{% endif %}</li>
+            <li class="flex items-center justify-between"><span class="flex items-center gap-2">{% icon "triangle-alert" %}Anomalies ouvertes</span><a class="font-semibold {% if open_anomalies %}text-warning{% endif %}" href="{% url 'devices:tab' device.pk 'anomalies' %}">{{ open_anomalies }}</a></li>
+            {% for n in nodes %}<li class="rounded-lg bg-slate-50 p-3 text-xs dark:bg-night-800"><p class="font-medium">Source Oxidized : {{ n.full_name }}</p><p class="text-ink-muted dark:text-night-400">Correspondance : {{ n.match.get_status_display }} ({{ n.match.get_method_display|lower }}){% if not n.match.is_active %} · historique{% endif %}</p></li>{% endfor %}
+        </ul>
+        {% if latest_version %}
+        <div class="border-t border-line p-5 text-sm dark:border-night-700">
+            <p class="text-xs text-ink-muted dark:text-night-400">Dernière version</p>
+            <p class="mt-1 font-medium">{{ latest_version.committed_at|dt:"s" }} · <span class="mono">{{ latest_version.short_hash }}</span></p>
+            <div class="mt-3 flex flex-wrap gap-2">
+                {% if perms.configurations.view_config_content %}<a class="btn-secondary btn-sm" href="{% url 'devices:tab' device.pk 'configuration' %}">{% icon "file-code" %}Configuration</a>{% endif %}
+                {% if perms.configurations.compare_versions %}<a class="btn-primary btn-sm" href="{% url 'devices:tab' device.pk 'comparaison' %}">{% icon "git-compare" %}Dernière modification</a>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </section>
+    {% include "components/chart_card.html" with id="device_months" title="Changements par mois" subtitle="12 derniers mois" css="xl:col-span-2" empty="Aucun changement sur les 12 derniers mois." %}
+    {% include "components/chart_card.html" with id="device_lines" title="Lignes modifiées" subtitle="Changements des 90 derniers jours" empty="Aucun changement sur les 90 derniers jours." %}
+</div>
+{% for id, spec in specs.items %}{% with "spec-"|add:id as sid %}{{ spec|json_script:sid }}{% endwith %}{% endfor %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/chart.umd.min.js' %}"></script><script src="{% static 'js/charts.js' %}"></script>{% endblock %}

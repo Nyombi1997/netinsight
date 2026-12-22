@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Analyse par zone{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Analyse par zone" subtitle="Régions, sites et équipements : naviguez de la région vers le site puis vers l'équipement et son historique. Les zones sont classées par échecs puis par changements." %}
+<div class="alert-info mb-4">{% icon "map" "mt-0.5" %}<span>Carte géographique : en attente de coordonnées issues de NetBox (aucune coordonnée n'est inventée). Les POP ne sont pas encore renseignés dans les sources : l'analyse s'arrête au niveau site.</span></div>
+<div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+    {% include "components/chart_card.html" with id="zone_failures" title="Échecs de collecte par région" subtitle="Équipements dont la dernière collecte a échoué" empty="Aucun échec de collecte." %}
+    {% include "components/chart_card.html" with id="zone_changes" title="Changements par région" subtitle="30 derniers jours" empty="Aucun changement sur 30 jours." %}
+</div>
+<section class="card mt-4" aria-labelledby="t-reg"><div class="card-header"><h2 id="t-reg" class="card-title">Régions</h2></div>
+{% if rows %}{% include "devices/_zone_table.html" with label="Région" level="region" %}{% else %}{% include "components/empty.html" with icon="map" title="Aucune région" %}{% endif %}</section>
+{% for id, spec in specs.items %}{% with "spec-"|add:id as sid %}{{ spec|json_script:sid }}{% endwith %}{% endfor %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/chart.umd.min.js' %}"></script><script src="{% static 'js/charts.js' %}"></script>{% endblock %}

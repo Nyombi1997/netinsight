@@ -1,0 +1,14 @@
+<div class="table-wrap"><table class="table">
+    <thead><tr><th scope="col">État</th><th scope="col">Gravité</th><th scope="col">Type</th><th scope="col">Message</th>{% if show_device %}<th scope="col">Équipement</th>{% endif %}<th scope="col">Première détection</th><th scope="col">Dernière détection</th><th scope="col" class="num">Occurrences</th></tr></thead>
+    <tbody>{% for a in rows %}
+    <tr>
+        <td>{% if a.is_open %}<span class="badge-warning">Ouverte</span>{% else %}<span class="badge-success">Résolue{% if a.resolved_at %} le {{ a.resolved_at|dt:"d" }}{% endif %}</span>{% endif %}</td>
+        <td>{% badge "severity" a.severity %}</td>
+        <td class="whitespace-nowrap">{{ a.get_kind_display }}</td>
+        <td class="min-w-[18rem] break-words">{{ a.message }}{% if a.config_path %}<br><span class="mono text-xs text-ink-muted">{{ a.config_path }}</span>{% endif %}</td>
+        {% if show_device %}<td>{% if a.device %}<a class="text-primary hover:underline" href="{% url 'devices:detail' a.device.pk %}">{{ a.device }}</a>{% elif a.node %}{{ a.node }}{% else %}<span class="missing">—</span>{% endif %}</td>{% endif %}
+        <td class="whitespace-nowrap">{{ a.first_seen_at|dt }}</td>
+        <td class="whitespace-nowrap">{{ a.last_seen_at|dt }}</td>
+        <td class="num">{{ a.occurrences }}</td>
+    </tr>{% endfor %}</tbody>
+</table></div>

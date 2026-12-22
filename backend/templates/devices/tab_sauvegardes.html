@@ -1,0 +1,17 @@
+{% extends "devices/_layout.html" %}
+{% block tab %}
+<section class="card" aria-labelledby="t-coll">
+    <div class="card-header"><div><h2 id="t-coll" class="card-title">Historique des collectes</h2><p class="card-subtitle">Tentatives observées dans Oxidized (une ligne par tentative ; l'historique se constitue au fil des synchronisations)</p></div></div>
+    {% if page_obj.object_list %}
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th scope="col">Tentative</th><th scope="col">Source</th><th scope="col">Résultat</th><th scope="col">Statut Oxidized</th><th scope="col">Début</th><th scope="col">Fin</th><th scope="col" class="num">Durée</th><th scope="col">Observée le</th></tr></thead>
+        <tbody>{% for r in page_obj %}
+        <tr><td class="whitespace-nowrap">{{ r.attempt_at|dt:"s" }}</td><td>{{ r.node.full_name }}</td><td>{% badge "collection" r.outcome %}</td><td class="mono">{{ r.raw_status }}</td><td class="whitespace-nowrap">{{ r.started_at|dt:"s" }}</td><td class="whitespace-nowrap">{{ r.ended_at|dt:"s" }}</td><td class="num">{{ r.duration|duration }}</td><td class="whitespace-nowrap">{{ r.observed_at|dt }}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% include "components/pagination.html" with noun="collectes" %}
+    {% else %}
+    {% if device.in_oxidized %}{% include "components/empty.html" with icon="hard-drive" title="Aucune collecte enregistrée" text="Aucun résultat de collecte n'a encore été observé pour cet équipement." %}{% else %}{% include "components/empty.html" with icon="eye-off" title="Équipement non supervisé" text="Cet équipement n'est associé à aucune source Oxidized : aucune sauvegarde n'est attendue. Il n'est pas compté comme une sauvegarde en échec." %}{% endif %}
+    {% endif %}
+</section>
+{% endblock %}

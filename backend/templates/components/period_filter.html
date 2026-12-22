@@ -1,0 +1,10 @@
+<div>
+    <label class="label" for="f-periode">Période</label>
+    <select id="f-periode" name="periode" class="select" data-period-select>
+        {% for key, label in periods %}<option value="{{ key }}" {% if period.key == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+</div>
+<div data-period-custom {% if period.key != "perso" %}hidden{% endif %} class="flex gap-2">
+    <div><label class="label" for="f-du">Du</label><input id="f-du" type="date" name="du" class="input" value="{{ request.GET.du|default:'' }}"></div>
+    <div><label class="label" for="f-au">Au</label><input id="f-au" type="date" name="au" class="input" value="{{ request.GET.au|default:'' }}"></div>
+</div>

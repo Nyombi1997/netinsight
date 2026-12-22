@@ -1,0 +1,7 @@
+{% extends "devices/_layout.html" %}
+{% block tab %}
+<section class="card" aria-labelledby="t-ch">
+    <div class="card-header"><div><h2 id="t-ch" class="card-title">Changements de configuration</h2><p class="card-subtitle">{{ page_obj.paginator.count|nb }} changement{{ page_obj.paginator.count|pluralize }} issus de {{ commit_count|nb }} commit{{ commit_count|pluralize }} Git</p></div><a class="btn-secondary btn-sm" href="{% url 'configurations:changes' %}?equipement={{ device.pk }}&periode=tout">Ouvrir dans le journal {% icon "arrow-right" %}</a></div>
+    {% include "configurations/_change_table.html" with show_device=False %}
+</section>
+{% endblock %}

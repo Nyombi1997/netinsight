@@ -4,7 +4,7 @@ from django.conf import settings
 
 
 def is_production():
-    return getattr(settings, "APP_ENV", "production") == "production"
+    return getattr(settings, "APP_ENV", "production") != "development"
 
 
 def real_integrations_configured():
@@ -22,11 +22,11 @@ def real_integrations_configured():
 def demo_refusal_reason():
     """Motif de refus du mode démonstration, ou None s'il est autorisé.
 
-    Le mode démonstration exige : APP_ENV différent de production,
+    Le mode démonstration exige : APP_ENV égal à development,
     DEMO_MODE activé et aucune intégration réelle configurée.
     """
     if is_production():
-        return "APP_ENV vaut 'production' : le mode démonstration est interdit."
+        return "APP_ENV de production ou inconnu : le mode démonstration est interdit."
     if not getattr(settings, "DEMO_MODE", False):
         return "DEMO_MODE n'est pas activé dans l'environnement."
     configured = real_integrations_configured()

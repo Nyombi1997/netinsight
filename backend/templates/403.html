@@ -1,0 +1,8 @@
+{% extends "base_minimal.html" %}
+{% block title %}Accès refusé{% endblock %}
+{% block body %}
+<span class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-danger-50 text-danger">{% icon "shield-x" "h-6 w-6" %}</span>
+<h1 class="text-xl font-bold">Accès refusé</h1>
+<p class="mt-2 text-sm text-ink-muted">Votre profil ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez qu'il s'agit d'une erreur.</p>
+<a class="btn-primary mt-6" href="/">{% icon "layout-dashboard" %}Retour au tableau de bord</a>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Changements à justifier{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Changements à justifier" subtitle="Suivi de conformité des interventions : justification, référence de ticket, validation par un utilisateur habilité et historique des statuts." %}
+<div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+    {% for key, label in review_filters %}
+    <a href="{% qs justification=key %}" class="kpi {% if current == key %}ring-2 ring-primary{% endif %}" {% if current == key %}aria-current="true"{% endif %}>
+        <span class="kpi-label">{% badge "review" key "" %}</span>
+        <span class="kpi-value">{{ counts|get_item:key|nb }}</span><span class="kpi-sub">{{ period.label }}</span>
+    </a>
+    {% endfor %}
+</div>
+{% if not windows_configured %}<div class="alert-info mb-4">{% icon "calendar-clock" "mt-0.5" %}<span>Aucune fenêtre de maintenance active : le statut « hors fenêtre » ne peut pas être évalué automatiquement.{% if perms.audit.add_maintenancewindow %} <a class="font-medium underline" href="{% url 'audit:windows' %}">Configurer les fenêtres</a>{% endif %}</span></div>{% endif %}
+<div class="alert-info mb-4">{% icon "plug-zap" "mt-0.5" %}<span>Intégration Jira : non configurée. Les références de ticket sont saisies manuellement et ne sont pas vérifiées auprès d'un outil externe.</span></div>
+<form method="get" class="card mb-4 flex flex-wrap items-end gap-3 p-4">
+    <input type="hidden" name="justification" value="{{ current }}">
+    {% include "components/period_filter.html" %}
+    <div><label class="label" for="f-region">Région</label><select id="f-region" name="region" class="select"><option value="">Toutes</option>{% for r in regions %}<option value="{{ r.pk }}" {% if request.GET.region == r.pk|stringformat:"s" %}selected{% endif %}>{{ r.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-site">Site</label><select id="f-site" name="site" class="select"><option value="">Tous</option>{% for s in sites %}<option value="{{ s.pk }}" {% if request.GET.site == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-o">Hors horaires</label><select id="f-o" name="hors_horaires" class="select"><option value="">Indifférent</option><option value="detection" {% if request.GET.hors_horaires == "detection" %}selected{% endif %}>Détectés hors horaires</option><option value="intervention" {% if request.GET.hors_horaires == "intervention" %}selected{% endif %}>Intervention hors horaires</option></select></div>
+    <div><label class="label" for="f-q">Recherche</label><input id="f-q" name="q" type="search" class="input" maxlength="100" placeholder="Équipement, ticket, hash" value="{{ request.GET.q|default:'' }}"></div>
+    <button class="btn-primary" type="submit">{% icon "filter" %}Filtrer</button><a class="btn-ghost" href="{% url 'audit:reviews' %}">Réinitialiser</a>
+</form>
+<div class="card overflow-hidden">
+{% if page_obj.object_list %}
+<div class="table-wrap"><table class="table">
+    <thead><tr>{% sort_th "date" "Détection" %}{% sort_th "equipement" "Équipement" %}<th scope="col">Site / région</th><th scope="col" class="num">Lignes</th><th scope="col">Intervenant</th><th scope="col">Ticket</th><th scope="col">Statut</th><th scope="col">Déclarant</th><th scope="col" class="text-right">Action</th></tr></thead>
+    <tbody>{% for v in page_obj %}
+    <tr>
+        <td class="whitespace-nowrap">{{ v.committed_at|dt }}</td>
+        <td><a class="font-medium text-primary hover:underline" href="{% url 'devices:detail' v.device.pk %}">{{ v.device }}</a></td>
+        <td>{{ v.device.site|missing:"—" }}{% if v.device.site.region %}<span class="block text-xs text-ink-muted">{{ v.device.site.region }}</span>{% endif %}</td>
+        <td class="num whitespace-nowrap"><span class="text-success">+{{ v.lines_added }}</span> <span class="text-danger">−{{ v.lines_removed }}</span></td>
+        <td>{% include "configurations/_attribution.html" %}</td>
+        <td class="mono text-xs">{{ v.review.ticket_reference|missing:"—" }}</td>
+        <td>{% if v.review %}{% badge "review" v.review.status %}{% else %}{% badge "review" "to_justify" %}{% endif %}</td>
+        <td class="text-xs">{% if v.review.declared_by_name %}{{ v.review.declared_by_name }}<span class="block text-ink-muted">{{ v.review.declared_at|dt }}</span>{% else %}<span class="missing">—</span>{% endif %}</td>
+        <td class="text-right"><a class="btn-secondary btn-sm" href="{% url 'configurations:change' v.pk %}">{% if can_justify and not v.review.declared_at %}{% icon "file-pen" %}Justifier{% else %}{% icon "info" %}Ouvrir{% endif %}</a></td>
+    </tr>{% endfor %}</tbody>
+</table></div>
+{% include "components/pagination.html" with noun="changements" %}
+{% else %}{% include "components/empty.html" with icon="shield-check" title="Aucun changement dans cette catégorie" text="Aucun changement ne correspond à ce statut sur la période." %}{% endif %}
+</div>
+{% endblock %}

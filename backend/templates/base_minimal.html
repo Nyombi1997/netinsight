@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="fr" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %} | {{ portal_name }} by {{ portal_publisher }}</title>
+    <script src="{% static 'js/theme.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
+</head>
+<body class="flex min-h-full items-center justify-center p-6">
+    <main class="card w-full max-w-md p-8 text-center">{% block body %}{% endblock %}</main>
+</body>
+</html>

@@ -147,9 +147,48 @@ Répartition des tests :
 | `backend/integrations/tests/test_sync.py` | Moteur : idempotence, dry-run, défaillance partielle, concurrence, nettoyage des erreurs, commandes |
 | `backend/integrations/tests/test_demo.py` | Jeu de démonstration, protections de `seed_demo`, volumes importés, idempotence |
 | `backend/integrations/tests/test_admin.py` | Permissions et lecture seule de l'administration |
+| `backend/accounts/test_roles.py` | Profils et matrice de permissions, `init_roles` idempotent, superutilisateur préservé, administration des comptes, journal des connexions (succès, échec, déconnexion, verrouillage, IP, aucun mot de passe) |
+| `backend/configurations/tests.py` | Masquage Cisco / Juniper / Huawei / MikroTik / PEM et blocages, comparateur (compteurs, numéros de lignes, surlignage, échappement, repli, mode unifié), validation des références Git, service config-reader et lecteur distant, accès interdits, comparateur et recherche sur la démonstration, filtres du journal |
+| `backend/dashboard/tests.py` | Indicateurs (37 succès Oxidized / 34 succès consolidés, taux, non supervisés), filtres, liens, API JSON, compte sans profil |
+| `backend/devices/tests.py` | Inventaire (filtres, tri, pagination), export CSV (permission, audit, injection de formules), onglets selon le profil, périmètre, zones |
+| `backend/audit/tests.py` | Journal immuable (Django et PostgreSQL), nettoyage des détails, workflow de justification et séparation des rôles, fenêtres de maintenance, attribution (confirmée, corrélée, à vérifier, hors fenêtre, manuelle), absence de source, activité de démonstration |
+
+Les classes de `core/testing.py` (`DemoPortalTestCase`) synchronisent le
+jeu de démonstration dans un dépôt temporaire avant leurs tests (environ
+5 à 10 secondes par classe).
+
+Après compilation locale, `./scripts/test.sh --no-build` réutilise
+l’image de développement existante. Les tests de non-régression couvrent
+aussi la session pendant le rafraîchissement automatique, les filtres
+géographiques, les heures ouvrées, les consultations sans journal disponible
+et le refus des données non masquées par le contrat de conformité.
 
 Les tests n'utilisent aucun service réel : réponses HTTP simulées
 (toute autre URL est refusée) et dépôts Git temporaires.
+
+## Ressources graphiques (Tailwind, police, Chart.js, icônes)
+
+Les ressources sont compilées localement dans `frontend/` puis copiées
+dans `backend/static/` (fichiers versionnés ; la production n'a pas
+besoin de Node.js) :
+
+```bash
+./scripts/build-assets.sh      # npm ci au premier lancement, puis compilation
+```
+
+- Classes Tailwind : détectées dans les gabarits, les vues et les
+  scripts (`frontend/tailwind.config.js`). Recompiler après l'ajout d'une
+  classe.
+- Icônes Lucide : utiliser `{% icon "nom" %}` ; seul le sous-ensemble
+  utilisé est inclus dans `static/img/icons.svg`. Une icône dynamique
+  (nom dans une variable) doit être mentionnée dans un commentaire
+  `icon="nom"` pour être incluse. La compilation échoue si un nom
+  n'existe pas.
+- Palette : primaire `#1456F5`, titres `#10265F`, fond `#F2F6FC`,
+  succès `#16A34A`, alerte `#D97706`, danger `#DC2626`, accent Liquid
+  `#BF286A` ; mode sombre avec ses propres teintes.
+- Pas de script en ligne (Content-Security-Policy) : passer les données
+  aux scripts par `json_script` ou des attributs `data-*`.
 
 ## Dépendances
 

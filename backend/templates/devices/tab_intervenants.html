@@ -1,0 +1,24 @@
+{% extends "devices/_layout.html" %}
+{% block tab %}
+<div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+<section class="card" aria-labelledby="t-op">
+    <div class="card-header"><div><h2 id="t-op" class="card-title">Intervenants des changements</h2><p class="card-subtitle">Attributions par niveau de confiance</p></div></div>
+    {% if operators %}
+    <div class="table-wrap"><table class="table" data-local-table>
+        <thead><tr><th scope="col">Intervenant</th><th scope="col">Niveau</th><th scope="col" class="num">Changements</th><th scope="col">Dernier</th></tr></thead>
+        <tbody>{% for o in operators %}<tr><td><a class="font-medium text-primary hover:underline" href="{% url 'audit:operator_detail' o.operator %}">{{ o.operator__display_name }}</a></td><td>{% badge "attribution" o.level %}</td><td class="num">{{ o.n }}</td><td class="whitespace-nowrap">{{ o.last|dt }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% elif logging_sources %}{% include "components/empty.html" with icon="user-x" title="Aucun intervenant identifié" text="Aucun changement de cet équipement n'a pu être rapproché d'une connexion journalisée." %}
+    {% else %}<div class="p-5"><div class="alert-info">{% icon "unplug" "mt-0.5" %}<span>Source de journalisation non configurée : les intervenants ne peuvent pas être identifiés.</span></div></div>{% endif %}
+</section>
+<section class="card" aria-labelledby="t-acc">
+    <div class="card-header"><div><h2 id="t-acc" class="card-title">Comptes réseau observés</h2><p class="card-subtitle">Connexions journalisées sur l'équipement</p></div></div>
+    {% if accounts %}
+    <div class="table-wrap"><table class="table" data-local-table>
+        <thead><tr><th scope="col">Compte</th><th scope="col">Intervenant</th><th scope="col" class="num">Connexions</th><th scope="col" class="num">Échecs</th><th scope="col" class="num">Commandes</th><th scope="col">Dernier événement</th></tr></thead>
+        <tbody>{% for a in accounts %}<tr><td class="mono">{{ a.account_name }}</td><td>{{ a.account__operator__display_name|missing:"Non rattaché" }}</td><td class="num">{{ a.logins }}</td><td class="num {% if a.failures %}text-danger{% endif %}">{{ a.failures }}</td><td class="num">{{ a.commands }}</td><td class="whitespace-nowrap">{{ a.last|dt }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}{% include "components/empty.html" with icon="plug" title="Aucun compte observé" %}{% endif %}
+</section>
+</div>
+{% endblock %}

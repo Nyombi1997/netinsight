@@ -81,6 +81,17 @@ class SeedDemoTests(TestCase):
         call_command("seed_demo", *args, stdout=out)
         return out.getvalue()
 
+    def test_fixed_anchor_is_reused_and_change_refused(self):
+        from integrations.demo.gitbuilder import head_of
+        with demo_settings(self.path):
+            self.seed("--anchor-date", "2026-12-15", "--no-sync")
+            before = head_of(self.path)
+            self.assertTrue(before)
+            self.assertIn("inchangé", self.seed("--no-sync"))
+            with self.assertRaisesMessage(CommandError, "diffère"):
+                self.seed("--anchor-date", "2027-01-01", "--no-sync")
+            self.assertEqual(head_of(self.path), before)
+
     def test_refused_in_production(self):
         with demo_settings(self.path, APP_ENV="production"):
             with self.assertRaisesMessage(CommandError, "production"):

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Activité de {{ target.get_username }}{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Activité du compte" subtitle=target.get_username %}
+<div class="mb-4 flex flex-wrap items-center gap-2 text-sm"><span class="badge-neutral">{{ target_role|default:"Sans profil" }}</span>{% if target.is_active %}<span class="badge-success">Actif</span>{% else %}<span class="badge-neutral">Désactivé</span>{% endif %}<span class="text-ink-muted">Dernière connexion : {{ target.last_login|dt|default:"jamais" }}</span></div>
+<div class="card overflow-hidden">{% include "audit/_event_table.html" with access_badges="login_success login_failure logout lockout" %}</div>
+{% endblock %}

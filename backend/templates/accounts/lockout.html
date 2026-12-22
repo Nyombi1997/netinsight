@@ -1,81 +1,8 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
-    <title>Compte verrouillé | Config Portal</title>
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            font-family: system-ui, sans-serif;
-            background: #071525;
-            color: #e2e8f0;
-            min-height: 100vh;
-            display: grid;
-            place-items: center;
-            padding: 24px;
-        }
-
-        .login {
-            width: 100%;
-            max-width: 420px;
-            background: #102338;
-            border: 1px solid #243d56;
-            border-radius: 20px;
-            padding: 36px;
-        }
-
-        .brand {
-            color: #38d9c5;
-            font-weight: 700;
-            letter-spacing: 2px;
-            font-size: 13px;
-        }
-
-        h1 {
-            margin: 20px 0 8px;
-            font-size: 28px;
-        }
-
-        .error {
-            background: #46232d;
-            color: #fecaca;
-            padding: 12px;
-            border-radius: 8px;
-            font-size: 14px;
-            line-height: 1.5;
-        }
-
-        a {
-            display: inline-block;
-            margin-top: 26px;
-            color: #38d9c5;
-            font-weight: 600;
-        }
-    </style>
-</head>
-
-<body>
-    <main class="login">
-
-        <div class="brand">CONFIG PORTAL</div>
-
-        <h1>Compte verrouillé</h1>
-
-        <div class="error" role="alert">
-            Trop de tentatives de connexion infructueuses.
-            Ce compte est temporairement verrouillé.
-            Réessayez plus tard ou contactez un administrateur.
-        </div>
-
-        <a href="{% url 'login' %}">Retour à la connexion</a>
-
-    </main>
-</body>
-</html>
+{% extends "accounts/_auth_layout.html" %}
+{% block title %}Compte verrouillé{% endblock %}
+{% block body %}
+<span class="inline-flex rounded-full bg-danger/10 p-3 text-danger">{% icon "lock" "h-6 w-6" %}</span>
+<h1 class="mt-4 text-2xl font-bold tracking-tight">Compte verrouillé</h1>
+<div class="alert-danger mt-4" role="alert">{% icon "shield-x" "mt-0.5" %}<span>Trop de tentatives de connexion infructueuses. Ce compte est temporairement verrouillé. Réessayez plus tard ou contactez un administrateur.</span></div>
+<a class="btn-secondary mt-6" href="{% url 'login' %}">{% icon "arrow-left" %}Retour à la connexion</a>
+{% endblock %}

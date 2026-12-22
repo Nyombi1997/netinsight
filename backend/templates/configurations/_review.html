@@ -1,0 +1,1 @@
+{% if v.review %}{% badge "review" v.review.status %}{% if perms.audit.view_changereview and v.review.ticket_reference %}<span class="mono mt-0.5 block text-xs text-ink-muted">{{ v.review.ticket_reference }}</span>{% endif %}{% else %}{% badge "review" "to_justify" %}{% endif %}

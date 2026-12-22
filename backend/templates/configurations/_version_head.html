@@ -1,0 +1,11 @@
+<div class="min-w-0 rounded-lg border p-3 {{ css }}">
+    <p class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide">{% icon ico "h-3.5 w-3.5" %}{{ label }}</p>
+    {% if ver %}
+    <p class="mt-1 text-sm font-semibold">{{ ver.committed_at|dt:"s" }}{% if ver.off_hours %} <span class="badge-accent">{% icon "moon" "h-3 w-3" %}Hors horaires (détection)</span>{% endif %}</p>
+    <p class="mt-0.5 text-xs text-ink-muted"><span class="mono">{{ ver.short_hash }}</span> · <a class="hover:text-primary" href="{% url 'configurations:change' ver.pk %}">détails du changement</a></p>
+    <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">{% with v=ver %}{% include "configurations/_attribution.html" %}{% include "configurations/_review.html" %}{% endwith %}</div>
+    {% if ver.review.description %}<p class="mt-2 line-clamp-2 text-xs" title="{{ ver.review.description }}">{{ ver.review.description }}</p>{% endif %}
+    {% else %}
+    <p class="mt-1 text-sm text-ink-muted">Aucune version précédente : il s'agit de la première version connue de cet équipement.</p>
+    {% endif %}
+</div>

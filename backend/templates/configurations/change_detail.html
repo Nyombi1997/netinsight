@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% load tz %}
+{% block title %}Changement {{ v.short_hash }} — {{ device }}{% endblock %}
+{% block content %}
+<nav aria-label="Fil d'Ariane" class="mb-2 flex flex-wrap items-center gap-1 text-xs text-ink-muted"><a class="hover:text-primary" href="{% url 'configurations:changes' %}">Journal des changements</a>{% icon "chevron-right" "h-3 w-3" %}<a class="hover:text-primary" href="{% url 'devices:detail' device.pk %}">{{ device }}</a>{% icon "chevron-right" "h-3 w-3" %}<span>{{ v.short_hash }}</span></nav>
+<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div><h1 class="text-2xl font-bold tracking-tight">Changement sur {{ device }}</h1><p class="mt-1 text-sm text-ink-muted">Détecté le {{ v.committed_at|dt:"s" }} · commit <span class="mono">{{ v.short_hash }}</span></p></div>
+    <div class="flex flex-wrap gap-2">{% if can_compare and v.change_type != "deleted" %}<a class="btn-primary" href="{% url 'devices:tab' device.pk 'comparaison' %}?a={{ v.pk }}">{% icon "git-compare" %}Voir les différences</a>{% endif %}<a class="btn-secondary" href="{% url 'devices:detail' device.pk %}">{% icon "server" %}Fiche équipement</a></div>
+</div>
+<div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+<div class="space-y-4 xl:col-span-2">
+    <section class="card" aria-labelledby="t-info"><div class="card-header"><h2 id="t-info" class="card-title">Détails</h2>{% badge "change" v.change_type %}</div>
+    <dl class="dl-grid p-5">
+        <div><dt>Équipement</dt><dd><a class="text-primary hover:underline" href="{% url 'devices:detail' device.pk %}">{{ device }}</a></dd></div>
+        <div><dt>Import du commit dans le portail</dt><dd>{{ v.commit.imported_at|dt:"s" }}</dd></div>
+        <div><dt>Dernière tentative de collecte de l’équipement</dt><dd>{{ device.last_attempt_at|dt:"s" }}</dd></div>
+        <div><dt>Adresse IP</dt><dd class="mono">{{ device.primary_ip|missing:"Non renseignée" }}</dd></div>
+        <div><dt>Modèle</dt><dd>{{ device.device_type|missing:"Non renseigné" }}</dd></div>
+        <div><dt>Site / région</dt><dd>{{ device.site|missing:"Non renseigné" }}{% if device.site.region %} · {{ device.site.region }}{% endif %}</dd></div>
+        <div><dt>Date de détection</dt><dd>{{ v.committed_at|dt:"s" }}{% if detected_off_hours %} <span class="badge-accent">{% icon "moon" "h-3 w-3" %}Hors horaires</span>{% endif %}<span class="block text-xs text-ink-muted">Stockage UTC : {{ v.committed_at|utc|date:"Y-m-d H:i:s" }}</span></dd></div>
+        <div><dt>Heure réelle de l'intervention</dt><dd>{% if attribution.intervention_at %}{{ attribution.intervention_at|dt:"s" }}{% if intervention_off_hours %} <span class="badge-accent">{% icon "moon" "h-3 w-3" %}Hors horaires</span>{% endif %}{% else %}<span class="missing">Inconnue ou preuve directe insuffisante</span>{% endif %}</dd></div>
+        <div><dt>Lignes</dt><dd><span class="text-success">+{{ v.lines_added|nb }}</span> / <span class="text-danger">−{{ v.lines_removed|nb }}</span></dd></div>
+        <div><dt>Fichier</dt><dd class="mono break-all text-xs">{{ v.config_file.path }}{% if v.previous_path %}<span class="block text-ink-muted">anciennement {{ v.previous_path }}</span>{% endif %}</dd></div>
+        <div><dt>Commit Git</dt><dd><span class="mono text-xs">{{ v.short_hash }}</span><span class="block text-xs text-ink-muted">{{ v.commit.files_changed }} fichier{{ v.commit.files_changed|pluralize }} dans ce commit</span></dd></div>
+    </dl>
+    {% if commit_files|length > 1 %}<div class="border-t border-line px-5 py-3 text-sm dark:border-night-700"><p class="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">Autres équipements du même commit</p><div class="flex flex-wrap gap-2">{% for f in commit_files %}{% if f.pk != v.pk %}{% if f.device %}<a class="badge-neutral hover:ring-primary/40" href="{% url 'configurations:change' f.pk %}">{{ f.device }}</a>{% else %}<span class="badge-neutral">{{ f.config_file.path }}</span>{% endif %}{% endif %}{% endfor %}</div></div>{% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="t-attr"><div class="card-header"><div><h2 id="t-attr" class="card-title">Intervenant</h2><p class="card-subtitle">Preuves techniques et validations documentées</p></div>{% include "configurations/_attribution.html" %}</div>
+    <div class="space-y-3 p-5 text-sm">
+        {% if not logging_sources %}
+        <div class="alert-info">{% icon "unplug" "mt-0.5" %}<span><strong>Source de journalisation non configurée.</strong> Aucune source Syslog, TACACS+ ou RADIUS n'est active. L'auteur technique du commit Git Oxidized et le dernier utilisateur connecté au portail ne sont jamais considérés comme responsables.</span></div>
+        {% elif not perms.audit.view_changeattribution %}
+        <p class="text-ink-muted">Les preuves d’attribution sont réservées aux profils habilités.</p>
+        {% elif not attribution %}
+        <p class="text-ink-muted">Aucun événement d'accès corrélé à ce changement dans la fenêtre de corrélation : intervenant non identifié.</p>
+        {% else %}
+        <dl class="dl-grid">
+            <div><dt>Niveau</dt><dd>{% badge "attribution" attribution.level %}</dd></div>
+            <div><dt>Intervenant</dt><dd>{% if attribution.operator %}<a class="text-primary hover:underline" href="{% url 'audit:operator_detail' attribution.operator.pk %}">{{ attribution.operator }}</a>{% else %}<span class="missing">Non déterminé</span>{% endif %}</dd></div>
+            <div><dt>Compte réseau</dt><dd class="mono">{{ attribution.account_name|missing:"—" }}</dd></div>
+            <div><dt>Source</dt><dd>{{ attribution.source_kind|missing:"—" }} · {{ attribution.get_method_display }}{% if attribution.is_demo %} <span class="badge-accent">fictif</span>{% endif %}</dd></div>
+        </dl>
+        {% if attribution.evidence %}<div><p class="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">Éléments de justification</p><ul class="list-disc space-y-1 pl-5">{% for e in attribution.evidence %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if events %}<div class="table-wrap rounded-lg border border-line dark:border-night-700"><table class="table"><thead><tr><th scope="col">Date</th><th scope="col">Événement</th><th scope="col">Compte</th><th scope="col">Origine</th><th scope="col">Source</th></tr></thead><tbody>{% for e in events %}<tr><td class="whitespace-nowrap">{{ e.occurred_at|dt:"s" }}</td><td>{% badge "access" e.kind %}</td><td class="mono">{{ e.account_name }}</td><td class="mono">{{ e.source_address|missing:"—" }}</td><td>{{ e.source.name }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+        {% endif %}
+    </div></section>
+</div>
+
+<div class="space-y-4">
+    <section class="card" aria-labelledby="t-rev"><div class="card-header"><h2 id="t-rev" class="card-title">Justification</h2>{% badge "review" actions.status %}</div>
+    <div class="space-y-4 p-5 text-sm">
+        {% if not perms.audit.view_changereview %}
+        <p class="text-ink-muted">Le détail de la justification est réservé aux profils habilités.</p>
+        {% elif review and review.declared_at %}
+        <dl class="space-y-2">
+            {% if review.ticket_reference %}<div><dt class="text-xs text-ink-muted">Ticket (saisie manuelle)</dt><dd class="mono font-medium">{{ review.ticket_reference }}</dd></div>{% endif %}
+            {% if review.description %}<div><dt class="text-xs text-ink-muted">Description</dt><dd class="whitespace-pre-line break-words">{{ review.description }}</dd></div>{% endif %}
+            {% if review.planned_at %}<div><dt class="text-xs text-ink-muted">Maintenance prévue</dt><dd>{{ review.planned_at|dt }}</dd></div>{% endif %}
+            <div><dt class="text-xs text-ink-muted">Déclarant</dt><dd>{{ review.declared_by_name|default:"—" }} · {{ review.declared_at|dt }}</dd></div>
+            {% if review.decided_at %}<div><dt class="text-xs text-ink-muted">Décision</dt><dd>{{ review.decided_by_name }} · {{ review.decided_at|dt }}{% if review.decision_comment %}<span class="block italic">« {{ review.decision_comment }} »</span>{% endif %}</dd></div>{% endif %}
+        </dl>
+        {% else %}<p class="text-ink-muted">Aucune justification déclarée.</p>{% endif %}
+
+        {% if actions.can_justify %}
+        <form method="post" action="{% url 'audit:justify' v.pk %}" class="space-y-3 border-t border-line pt-4 dark:border-night-700">{% csrf_token %}
+            <p class="font-medium">{% if review.declared_at %}Compléter la justification{% else %}Justifier ce changement{% endif %}</p>
+            <div><label class="label" for="j-t">Référence du ticket</label><input id="j-t" class="input" name="ticket_reference" maxlength="64" placeholder="ex. CHG-1044" value="{{ review.ticket_reference|default:'' }}"></div>
+            <div><label class="label" for="j-d">Description de l'intervention</label><textarea id="j-d" class="textarea" name="description" rows="4" maxlength="2000">{{ review.description|default:'' }}</textarea></div>
+            <div><label class="label" for="j-p">Date prévue de maintenance</label><input id="j-p" class="input" type="datetime-local" name="planned_at"></div>
+            <p class="help">Référence saisie manuellement : aucune connexion à Jira n'est configurée.</p>
+            <button class="btn-primary w-full" type="submit" data-loading>{% icon "send" %}Soumettre pour validation</button>
+        </form>
+        {% endif %}
+        {% if actions.can_decide or actions.can_dismiss or actions.can_reopen %}
+        <form method="post" action="{% url 'audit:decide' v.pk %}" class="space-y-3 border-t border-line pt-4 dark:border-night-700">{% csrf_token %}
+            <p class="font-medium">Décision</p>
+            <div><label class="label" for="d-c">Commentaire</label><textarea id="d-c" class="textarea" name="comment" rows="2" maxlength="500" placeholder="Obligatoire en cas de rejet"></textarea></div>
+            <div class="flex flex-wrap gap-2">
+                {% if actions.can_decide %}<button class="btn-success btn-sm" name="status" value="validated">{% icon "circle-check" %}Valider</button><button class="btn-danger btn-sm" name="status" value="rejected">{% icon "circle-x" %}Rejeter</button><button class="btn-secondary btn-sm" name="status" value="out_of_window">{% icon "clock-alert" %}Hors fenêtre</button>{% endif %}
+                {% if actions.can_dismiss %}<button class="btn-secondary btn-sm" name="status" value="not_applicable">{% icon "circle-slash" %}Non applicable</button>{% endif %}
+                {% if actions.can_reopen %}<button class="btn-secondary btn-sm" name="status" value="to_justify" data-confirm="Rouvrir ce changement ?">{% icon "rotate-ccw" %}Rouvrir</button>{% endif %}
+            </div>
+        </form>
+        {% elif actions.own_declaration and actions.status == "pending" %}<p class="help">Vous avez déclaré cette justification : sa validation revient à un autre utilisateur habilité.</p>{% endif %}
+    </div></section>
+
+    <section class="card" aria-labelledby="t-win"><div class="card-header"><h2 id="t-win" class="card-title">Fenêtre de maintenance</h2></div>
+    <div class="space-y-2 p-5 text-sm">
+        {% if not window.configured %}
+        <p class="text-ink-muted">Aucune fenêtre de maintenance ne s'applique à cet équipement.{% if perms.audit.add_maintenancewindow %} <a class="text-primary hover:underline" href="{% url 'audit:windows' %}">Configurer les fenêtres</a>{% endif %}</p>
+        {% else %}
+        <p>Détection : {% if window.detected_inside %}<span class="badge-success">Dans la fenêtre</span>{% else %}<span class="badge-warning">Hors fenêtre</span>{% endif %}</p>
+        <p>Intervention réelle : {% if window.intervention_inside is None %}<span class="badge-neutral">Heure inconnue</span>{% elif window.intervention_inside %}<span class="badge-success">Dans la fenêtre</span>{% else %}<span class="badge-warning">Hors fenêtre</span>{% endif %}</p>
+        <p class="help">Un changement détecté hors fenêtre n'a pas forcément été effectué hors fenêtre : Oxidized le détecte à la collecte suivante.</p>
+        <ul class="text-xs text-ink-muted">{% for w in window.windows %}<li>{{ w.name }} · {{ w.scope_label }} · {{ w.start_time|time:"H:i" }}–{{ w.end_time|time:"H:i" }}</li>{% endfor %}</ul>
+        {% endif %}
+    </div></section>
+
+    {% if perms.audit.view_changereview %}<section class="card" aria-labelledby="t-hist"><div class="card-header"><h2 id="t-hist" class="card-title">Historique des statuts</h2></div>
+    {% if transitions %}<ol class="space-y-3 p-5 text-sm">{% for t in transitions %}<li class="border-l-2 border-primary/40 pl-3"><p class="flex flex-wrap items-center gap-1">{% badge "review" t.from_status %}{% icon "arrow-right" "h-3 w-3" %}{% badge "review" t.to_status %}</p><p class="mt-1 text-xs text-ink-muted">{{ t.occurred_at|dt:"s" }} · {{ t.username|default:"système" }}</p>{% if t.comment %}<p class="mt-0.5 text-xs italic">« {{ t.comment }} »</p>{% endif %}</li>{% endfor %}</ol>
+    {% else %}<p class="p-5 text-sm text-ink-muted">Aucun changement de statut.</p>{% endif %}</section>{% endif %}
+</div>
+</div>
+{% endblock %}

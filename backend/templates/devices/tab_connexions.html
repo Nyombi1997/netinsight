@@ -1,0 +1,20 @@
+{% extends "devices/_layout.html" %}
+{% block tab %}
+<section class="card" aria-labelledby="t-cx">
+    <div class="card-header"><div><h2 id="t-cx" class="card-title">Connexions réseau à l'équipement</h2><p class="card-subtitle">Événements issus des sources Syslog, TACACS+ Accounting ou RADIUS</p></div></div>
+    {% if not logging_sources %}
+    <div class="p-5"><div class="alert-info">{% icon "unplug" "mt-0.5" %}<div><p class="font-medium">Source de journalisation non configurée</p><p>Aucune source Syslog, TACACS+ ou RADIUS n'est active : les connexions aux équipements ne peuvent pas être affichées. Les intervenants ne sont jamais déduits de l'auteur des commits Git ni des connexions au portail.</p></div></div></div>
+    {% endif %}
+    {% if page_obj.object_list %}
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Compte réseau</th><th scope="col">Intervenant</th><th scope="col">Origine</th><th scope="col">Source</th><th scope="col">Résumé (masqué)</th></tr></thead>
+        <tbody>{% for e in page_obj %}
+        <tr><td class="whitespace-nowrap">{{ e.occurred_at|dt:"s" }}</td><td>{% badge "access" e.kind %}</td><td class="mono">{{ e.account_name }}</td><td>{% if e.account.operator %}<a class="text-primary hover:underline" href="{% url 'audit:operator_detail' e.account.operator.pk %}">{{ e.account.operator }}</a>{% else %}<span class="missing">Non rattaché</span>{% endif %}</td><td class="mono">{{ e.source_address|missing:"—" }}</td><td>{{ e.source.get_kind_display }}{% if e.is_demo %} <span class="badge-accent">fictif</span>{% endif %}</td><td><span class="cell-truncate" title="{{ e.summary }}">{{ e.summary|missing:"—" }}</span></td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% include "components/pagination.html" with noun="événements" %}
+    {% elif logging_sources %}
+    {% include "components/empty.html" with icon="plug" title="Aucune connexion journalisée" text="Aucun événement de connexion n'a été reçu pour cet équipement." %}
+    {% endif %}
+</section>
+{% endblock %}

@@ -16,7 +16,7 @@ import logging
 from dataclasses import dataclass, field
 
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 
 from core.locks import LockNotAcquired, advisory_lock
 from core.security import sanitize_error
@@ -147,6 +147,7 @@ def _matching_stage(anomalies, now):
     stats.details["fichiers_recalcules"] = consolidation.refresh_file_aggregates()
     devices = consolidation.consolidate_devices(now)
     stats.details["equipements"] = devices
+    stats.details["versions_rattachees"] = consolidation.assign_versions_to_devices()
     stats.details["statistiques_quotidiennes"] = consolidation.rebuild_change_statistics()
     stats.updated += devices["updated"]
     stats.unchanged += devices["unchanged"]
@@ -299,11 +300,36 @@ def run_sync(connectors, sources=None, full=False, dry_run=False, trigger=SyncRu
                     report = _execute(sources, connectors, full, trigger, dry_run=True)
                     transaction.set_rollback(True)
                 return report
-            return _execute(sources, connectors, full, trigger, dry_run=False)
+            report = _execute(sources, connectors, full, trigger, dry_run=False)
+            if report.totals()["created"]:
+                refresh_statistics()
+            return report
     except LockNotAcquired:
         raise SyncAlreadyRunning(
             "Une synchronisation est déjà en cours : exécution ignorée."
         ) from None
+
+
+# Tables dont les statistiques du planificateur sont rafraîchies après un
+# import : sans elles (tables jamais analysées ou analysées vides), les
+# agrégations du tableau de bord peuvent choisir des plans très coûteux
+# jusqu'au passage de l'autovacuum.
+ANALYZED_TABLES = ("devices_region", "devices_site", "devices_device", "integrations_oxidizednode",
+                   "integrations_sourcematch", "configurations_gitcommit", "configurations_configfile",
+                   "configurations_configversion")
+
+
+def refresh_statistics():
+    """ANALYZE des tables principales du portail (base du portail uniquement)."""
+    if connection.vendor != "postgresql":
+        return False
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("ANALYZE " + ", ".join(ANALYZED_TABLES))
+        return True
+    except Exception as exc:  # statistiques : jamais bloquant
+        logger.warning("Rafraîchissement des statistiques impossible (%s).", exc.__class__.__name__)
+        return False
 
 
 STATUS_LABELS = dict(SyncRun.Status.choices)

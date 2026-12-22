@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{% if target %}Modifier {{ target.get_username }}{% else %}Nouveau compte{% endif %}{% endblock %}
+{% block content %}
+{% if target %}{% include "components/page_header.html" with title="Modifier le compte" subtitle=target.get_username %}{% else %}{% include "components/page_header.html" with title="Nouveau compte" %}{% endif %}
+<form method="post" class="grid max-w-5xl grid-cols-1 gap-4 lg:grid-cols-2" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert-danger lg:col-span-2" role="alert">{% icon "circle-alert" "mt-0.5" %}<div>{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div></div>{% endif %}
+    <section class="card space-y-4 p-6" aria-labelledby="t-id"><h2 id="t-id" class="card-title">Identité</h2>
+        {% for name in "username first_name last_name email job_title password1 password2"|split %}{% with field=form|get_item:name %}{% if field %}
+        <div><label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for e in field.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>
+        {% endif %}{% endwith %}{% endfor %}
+        <label class="inline-flex items-center gap-2 text-sm">{{ form.is_active }}Compte actif</label>{% for e in form.is_active.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+    </section>
+    <div class="space-y-4">
+    <section class="card space-y-3 p-6" aria-labelledby="t-role"><h2 id="t-role" class="card-title">Profil</h2>
+        {% for radio in form.role %}<label class="flex cursor-pointer gap-3 rounded-lg border border-line p-3 hover:border-primary/50 has-[:checked]:border-primary has-[:checked]:bg-primary-50/60 dark:border-night-700 dark:has-[:checked]:bg-primary/10">{{ radio.tag }}<span><span class="block text-sm font-semibold">{{ radio.choice_label }}</span><span class="block text-xs text-ink-muted">{{ form.role_descriptions|get_item:radio.data.value }}</span></span></label>{% endfor %}
+        {% for e in form.role.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+        {% if target.is_superuser %}<p class="help">Superutilisateur Django : dispose de tous les droits quel que soit le profil.</p>{% endif %}
+    </section>
+    <section class="card space-y-4 p-6" aria-labelledby="t-scope"><h2 id="t-scope" class="card-title">Périmètre</h2>
+        <div><label class="label" for="{{ form.allowed_regions.id_for_label }}">{{ form.allowed_regions.label }}</label>{{ form.allowed_regions }}</div>
+        <div><label class="label" for="{{ form.allowed_sites.id_for_label }}">{{ form.allowed_sites.label }}</label>{{ form.allowed_sites }}</div>
+        <p class="help">{{ form.allowed_regions.help_text }} Les restrictions s'appliquent aux équipements, changements et configurations.</p>
+    </section>
+    </div>
+    <div class="flex gap-2 lg:col-span-2"><button class="btn-primary" type="submit">{% icon "save" %}Enregistrer</button><a class="btn-ghost" href="{% url 'accounts:users' %}">Annuler</a></div>
+</form>
+{% endblock %}

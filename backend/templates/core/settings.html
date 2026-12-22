@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Paramètres{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Paramètres du portail" subtitle="Horaires ouvrés (qualification hors horaires) et fenêtre de corrélation des attributions. Les secrets des connecteurs restent dans le fichier .env et ne sont pas modifiables ici." %}
+<form method="post" class="card max-w-2xl space-y-5 p-6" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert-danger" role="alert">{% icon "circle-alert" "mt-0.5" %}<div>{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div></div>{% endif %}
+    <fieldset><legend class="label">{{ form.days.label }}</legend><div class="flex flex-wrap gap-3">{% for cb in form.days %}<label class="inline-flex items-center gap-2 text-sm">{{ cb.tag }}{{ cb.choice_label }}</label>{% endfor %}</div></fieldset>
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div><label class="label" for="{{ form.working_hours_start.id_for_label }}">Début des horaires ouvrés</label>{{ form.working_hours_start }}{% for e in form.working_hours_start.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>
+        <div><label class="label" for="{{ form.working_hours_end.id_for_label }}">Fin des horaires ouvrés</label>{{ form.working_hours_end }}{% for e in form.working_hours_end.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>
+    </div>
+    <div><label class="label" for="{{ form.attribution_window_minutes.id_for_label }}">Fenêtre de corrélation des attributions (minutes)</label>{{ form.attribution_window_minutes }}{% for e in form.attribution_window_minutes.errors %}<p class="field-error">{{ e }}</p>{% endfor %}<p class="help">Durée avant la détection d'un changement pendant laquelle les journaux d'accès aux équipements sont examinés.</p></div>
+    <p class="text-xs text-ink-muted">Fuseau d'affichage : Africa/Kinshasa · dates stockées en UTC.{% if setting.updated_at %} Dernière modification {{ setting.updated_at|dt }}{% if setting.updated_by %} par {{ setting.updated_by.get_username }}{% endif %}.{% endif %}</p>
+    <div class="flex gap-2 border-t border-line pt-4 dark:border-night-700"><button class="btn-primary" type="submit">{% icon "save" %}Enregistrer</button></div>
+</form>
+{% endblock %}

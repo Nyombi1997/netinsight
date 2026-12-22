@@ -120,11 +120,40 @@ renommage), `lines_added`, `lines_removed`, `is_binary`,
 `previous_path`, `previous_version`, `previous_commit_hash`.
 Unicité (`config_file`, `commit`).
 
+0.3.0 : `device` (équipement rattaché, renseigné par la synchronisation
+à partir des correspondances, renommages inclus ; index
+`version_device_date_idx`). Permissions `view_config_content`,
+`compare_versions`, `search_config`. Le contenu n'est jamais stocké :
+il est lu dans Git et masqué à la demande.
+
 ### ChangeStatistic — statistiques de changements
 
 Agrégat quotidien par fichier (`day` dans le fuseau du portail) :
 versions, lignes ajoutées, lignes supprimées. Unicité (`config_file`,
 `day`). Données dérivées, recalculées à chaque synchronisation.
+
+## Applications `accounts`, `core` et `audit` (0.3.0)
+
+- `accounts.UserProfile` : fonction, régions et sites autorisés
+  (périmètre ; vide = tout le parc). Permission `manage_users`.
+  Profils = groupes Django `Lecteur`, `Ingénieur`, `Administrateur`.
+- `core.PortalSetting` (ligne unique) : jours et horaires ouvrés,
+  fenêtre de corrélation des attributions.
+- `audit.AuditEvent` : journal immuable des actions (modèle, admin et
+  déclencheur PostgreSQL). Utilisateur référencé sans contrainte de clé
+  étrangère : la suppression d'un compte ne modifie pas le journal.
+- `audit.LogSource`, `NetworkAccount`, `Operator`, `DeviceAccessEvent`
+  (unicité `source` + `external_id`) : journaux d'accès aux équipements
+  (préparés ; aucune source réelle raccordée).
+- `audit.ChangeAttribution` (une par version) : niveau, méthode
+  (automatique ou manuelle), intervenant, compte, source, éléments de
+  justification, heure réelle d'intervention, événements liés.
+- `audit.ChangeReview` (une par version) et `ChangeReviewTransition`
+  (historique immuable) : justification et validation.
+  Permissions `justify_change`, `validate_change`.
+- `audit.MaintenanceWindow` : fenêtres par région, site ou tout le parc.
+- Champ `is_demo` sur les données d'activité : jamais de mélange avec
+  des données réelles.
 
 ## Migrations
 
@@ -133,9 +162,17 @@ versions, lignes ajoutées, lignes supprimées. Unicité (`config_file`,
 | `devices/0001_initial` | Region, Site, Manufacturer, DeviceType, Device |
 | `integrations/0001_initial` | OxidizedNode, CollectionResult, SourceMatch, SourceState, SyncRun, SyncStep, SyncAnomaly |
 | `configurations/0001_initial` | GitCommit, ConfigFile, ConfigVersion, ChangeStatistic |
+| `devices/0002_alter_device_options` | Permission `export_devices` (aucun changement de table) |
+| `configurations/0002_…` | `ConfigVersion.device` (nullable), index, permissions |
+| `accounts/0001_initial` | UserProfile |
+| `audit/0001_initial` | AuditEvent, LogSource, Operator, NetworkAccount, DeviceAccessEvent, ChangeAttribution, ChangeReview, ChangeReviewTransition, MaintenanceWindow |
+| `audit/0002_auditevent_immutable` | Déclencheur PostgreSQL refusant UPDATE et DELETE sur le journal d'audit |
+| `core/0001_initial` | PortalSetting |
 
-Elles créent uniquement de nouvelles tables (aucune table existante
-modifiée). Ordre : `devices` → `integrations` → `configurations`.
+Les migrations 0.1/0.2 créent uniquement de nouvelles tables. En 0.3.0,
+seule `configurations_configversion` reçoit une colonne nullable et un
+index (opération rapide) ; tout le reste crée de nouvelles tables. Les
+groupes de profils sont créés après `migrate` (signal `post_migrate`).
 
 ## Administration Django
 
@@ -145,3 +182,11 @@ compris aux superutilisateurs). L'accès en lecture exige le statut
 « équipe » et la permission Django « view » du modèle. Recherche par nom
 et IP, filtres par statut, site, région, constructeur, présence ;
 pagination de 50 lignes ; requêtes optimisées (`list_select_related`).
+
+## Version 0.3.1
+
+Aucun nouveau modèle ni migration. Le résumé et la chronologie sont
+calculés à la demande. Les preuves utilisent les liens existants entre
+attribution et événements. Une corrélation sans preuve ne renseigne pas
+`intervention_at`. Les attributions manuelles sont conservées. La date
+`GitCommit.imported_at` décrit l’import et `committed_at` la détection.

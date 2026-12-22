@@ -1,0 +1,17 @@
+{% if page_obj.object_list %}
+<div class="table-wrap"><table class="table">
+    <thead><tr><th scope="col">Date</th><th scope="col">Utilisateur</th><th scope="col">Profil</th><th scope="col">Action</th><th scope="col">Résultat</th><th scope="col">Adresse IP</th><th scope="col">Objet</th><th scope="col">Détails</th></tr></thead>
+    <tbody>{% for e in page_obj %}
+    <tr>
+        <td class="whitespace-nowrap">{{ e.occurred_at|dt:"s" }}</td>
+        <td class="font-medium">{% if e.user_id %}<a class="text-primary hover:underline" href="{% url 'accounts:user_activity' e.user_id %}">{{ e.username|default:"—" }}</a>{% else %}{{ e.username|default:"—" }}{% endif %}</td>
+        <td class="text-xs">{{ e.role|missing:"—" }}</td>
+        <td>{% if e.action in access_badges %}{% badge "access" e.action %}{% else %}<span class="badge-neutral">{{ e.get_action_display }}</span>{% endif %}</td>
+        <td>{% badge "outcome" e.outcome %}</td>
+        <td class="mono whitespace-nowrap text-xs">{{ e.ip_address|missing:"—" }}</td>
+        <td><span class="cell-truncate" title="{{ e.object_repr }}">{{ e.object_repr|missing:"—" }}</span></td>
+        <td class="max-w-sm text-xs">{% if e.message %}<span class="block">{{ e.message }}</span>{% endif %}{% for k, val in e.details.items %}<span class="mr-2 inline-block text-ink-muted"><span class="font-medium">{{ k }}</span> : {{ val }}</span>{% endfor %}</td>
+    </tr>{% endfor %}</tbody>
+</table></div>
+{% include "components/pagination.html" with noun="événements" %}
+{% else %}{% include "components/empty.html" with icon="scroll-text" title="Aucun événement" text="Aucun événement ne correspond aux filtres." %}{% endif %}

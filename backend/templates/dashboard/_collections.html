@@ -1,0 +1,15 @@
+<section class="card recent-activity overflow-hidden">
+    <div class="card-header"><h2 class="card-title">Activité récente</h2>
+        <a class="text-sm font-medium text-primary hover:underline" href="{% url 'devices:backups' %}{% querystring tri='-tentative' %}">Voir tout {% icon "chevron-right" %}</a>
+    </div>
+    {% if recent_devices %}
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>Équipement</th><th>Site</th><th>Modèle</th><th>Dernière collecte</th><th>Statut</th></tr></thead>
+        <tbody>{% for d in recent_devices %}
+            <tr><td><a href="{% url 'devices:detail' d.pk %}" class="font-semibold hover:underline">{% icon "server" "mr-3 text-primary" %}{{ d }}</a></td>
+                <td>{{ d.site|missing }}</td><td>{{ d.device_type|missing }}</td><td><time datetime="{{ d.last_attempt_at|dt_iso }}" title="{{ d.last_attempt_at|dt:'s' }}">{{ d.last_attempt_at|date:"d b Y à H" }} h {{ d.last_attempt_at|date:"i" }}</time></td><td>{% badge "collection" d.collection_status %}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% else %}{% include "components/empty.html" with icon="database" title="Aucune collecte sur ce périmètre" %}{% endif %}
+</section>
+<p class="mt-3 text-xs text-ink-muted dark:text-night-400">{% if has_ox %}Oxidized rapporte {{ oxidized_success }} succès. Après rapprochement avec NetBox, {{ consolidated_success }} équipements ont le statut « Succès ».{% endif %} {% if has_git %}Sur la période, {{ period_counts.changes }} changements proviennent de {{ period_counts.commits }} commits Git.{% endif %}</p>

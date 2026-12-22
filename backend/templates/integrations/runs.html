@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Synchronisations{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Synchronisations" subtitle="Exécutions du moteur de synchronisation NetBox, Oxidized et Git (toutes les 10 minutes). Consultation uniquement : aucune synchronisation n'est déclenchée depuis l'interface." %}
+<div class="mb-4">{% include "integrations/_sources.html" %}</div>
+<form method="get" class="mb-4 flex flex-wrap items-end gap-3"><div><label class="label" for="f-s">Statut</label><select id="f-s" name="statut" class="select" data-autosubmit-field><option value="">Tous</option>{% for v, l in statuses %}<option value="{{ v }}" {% if request.GET.statut == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div><button class="btn-secondary" type="submit">{% icon "filter" %}Filtrer</button></form>
+<div class="card overflow-hidden">
+{% if page_obj.object_list %}
+<div class="table-wrap"><table class="table">
+    <thead><tr><th scope="col">Début</th><th scope="col">Durée</th><th scope="col">Statut</th><th scope="col">Sources</th><th scope="col">Déclenchement</th><th scope="col" class="num">Analysés</th><th scope="col" class="num">Créés</th><th scope="col" class="num">Modifiés</th><th scope="col" class="num">Anomalies</th><th scope="col"></th></tr></thead>
+    <tbody>{% for r in page_obj %}
+    <tr>
+        <td class="whitespace-nowrap">{{ r.started_at|dt:"s" }}{% if r.is_demo %} <span class="badge-accent">démo</span>{% endif %}</td>
+        <td class="whitespace-nowrap">{% if r.finished_at %}{{ r.started_at|timesince:r.finished_at }}{% else %}<span class="missing">en cours</span>{% endif %}</td>
+        <td>{% badge "sync" r.status %}</td><td class="text-xs">{{ r.sources }}{% if r.full %} · complète{% endif %}</td><td class="text-xs">{{ r.get_trigger_display }}</td>
+        <td class="num">{{ r.analysed|nb }}</td><td class="num">{{ r.created|nb }}</td><td class="num">{{ r.updated|nb }}</td><td class="num {% if r.anomalies %}text-warning{% endif %}">{{ r.anomalies }}</td>
+        <td class="text-right"><a class="btn-ghost btn-sm" href="{% url 'integrations:run' r.pk %}">{% icon "info" %}Détails</a></td>
+    </tr>{% endfor %}</tbody>
+</table></div>
+{% include "components/pagination.html" with noun="synchronisations" %}
+{% else %}{% include "components/empty.html" with icon="refresh-cw" title="Aucune synchronisation" text="Le moteur de synchronisation n'a encore enregistré aucune exécution." %}{% endif %}
+</div>
+{% endblock %}

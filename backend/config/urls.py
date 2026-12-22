@@ -1,9 +1,13 @@
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
-from django.urls import path
-from dashboard.views import dashboard
+from django.urls import include, path
+
+from core import health
+from dashboard.views import dashboard, dashboard_data
 
 urlpatterns = [
+    path("health/live/", health.live),
+    path("health/ready/", health.ready),
     path("admin/", admin.site.urls),
 
     path(
@@ -22,8 +26,15 @@ urlpatterns = [
     ),
 
     path("", dashboard, name="dashboard"),
+    path("api/tableau-de-bord/", dashboard_data, name="dashboard_data"),
+    path("", include("core.urls")),
+    path("", include("devices.urls")),
+    path("", include("configurations.urls")),
+    path("", include("audit.urls")),
+    path("", include("accounts.urls")),
+    path("", include("integrations.urls")),
 ]
 
-admin.site.site_header = "Config Portal"
+admin.site.site_header = "NetInsight by Liquid IT — administration technique"
 admin.site.site_title = "Administration"
-admin.site.index_title = "Administration du portail"
+admin.site.index_title = "Administration technique du portail"

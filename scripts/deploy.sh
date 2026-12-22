@@ -246,8 +246,11 @@ echo "Fichiers modifiés :"
 git diff --name-status "$REMOTE_HEAD" "$TARGET_SHA" | sed 's/^/    /'
 
 CHANGED="$(git diff --name-only "$REMOTE_HEAD" "$TARGET_SHA")"
+for asset in static/css/app.css static/img/icons.svg static/vendor/chart.umd.min.js requirements.lock; do
+    git cat-file -e "$TARGET_SHA:backend/$asset" || die "Ressource manquante dans la cible : $asset"
+done
 REBUILD=0
-if grep -qE '^(backend/|docker/|\.dockerignore$)' <<< "$CHANGED"; then REBUILD=1; fi
+if grep -qE '^(backend/|frontend/|docker/|docker-compose.yml$|\.dockerignore$)' <<< "$CHANGED"; then REBUILD=1; fi
 NEW_MIGRATIONS="$(grep -E '^backend/[^/]+/migrations/[^/]+\.py$' <<< "$CHANGED" | grep -v '__init__.py' || true)"
 
 if grep -qx 'docker-compose.yml' <<< "$CHANGED"; then
@@ -336,6 +339,11 @@ step "Revérification de l'état distant"
 git merge-base --is-ancestor HEAD "$TARGET" || fail "Mise à jour non linéaire."
 [ -f .env ] || fail ".env absent."
 
+step "Contrôle des services optionnels"
+active="$(docker ps --filter label=com.docker.compose.project=config-portal --format '{{.Label "com.docker.compose.service"}}')"
+if grep -Exq 'sync|config-reader' <<< "$active"; then
+    fail "Service optionnel actif. Organiser une fenêtre coordonnée avant mise à jour."
+fi
 step "Point de restauration $TS"
 RP="$B/$TS"
 mkdir "$RP"
@@ -360,24 +368,18 @@ echo "[DISTANT] Sauvegarde : $RP/config_portal.dump ($(du -h "$RP/config_portal.
 step "Mise à jour du code (git merge --ff-only)"
 git merge --ff-only --quiet "$TARGET"
 [ "$(git rev-parse HEAD)" = "$TARGET" ] || fail "Révision inattendue après mise à jour."
-docker compose config --quiet || fail "docker-compose.yml invalide après mise à jour."
+docker compose --profile sync --profile reader config --quiet || fail "docker-compose.yml invalide après mise à jour."
 
 if [ "$REBUILD" = "1" ]; then
     step "Reconstruction de l'image du service web"
     docker compose build web
 fi
 
-step "Plan des migrations"
-docker compose run --rm --no-deps -T web python manage.py migrate --plan | tee "$RP/migrate_plan.txt"
-if ! docker compose run --rm --no-deps -T web python manage.py migrate --check >/dev/null 2>&1; then
-    step "Application des migrations"
-    docker compose run --rm --no-deps -T web python manage.py migrate --noinput
-else
-    echo "[DISTANT] Aucune migration à appliquer."
-fi
-
+source scripts/lib/release.sh
+step "Contrôles et migrations du portail"
+portal_migrate "$RP"
 step "Redémarrage du service web uniquement"
-docker compose up -d --no-deps web
+portal_start_web
 
 step "Vérification HTTP"
 code=""
@@ -395,14 +397,9 @@ REMOTE
 RC=$?
 set -e
 
-ROLLBACK_HELP="Procédure de retour arrière (sur la VM, voir docs/deployment.md) :
-    cd $DEPLOY_PATH
-    git reset --keep predeploy-$TS
-    docker image tag config-portal-web:predeploy-$TS config-portal-web:local
-    docker compose up -d --no-deps web
-  Base de données (uniquement si des migrations ont été appliquées) :
-    $DEPLOY_BACKUP_ROOT/$TS/config_portal.dump"
-
+ROLLBACK_HELP="Retour arrière encadré par docs/deployment.md, point $DEPLOY_BACKUP_ROOT/$TS.
+Vérifier la compatibilité du schéma avant tout redémarrage.
+Si nécessaire, restaurer config_portal.dump dans une base distincte avant bascule."
 if [ "$RC" -ne 0 ]; then
     printf '\n%s[ERREUR] Le déploiement a échoué (code %s).%s\n' "$C_ERR" "$RC" "$C_RESET" >&2
     echo "$ROLLBACK_HELP" >&2

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Anomalies{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Anomalies" subtitle="Anomalies détectées par la synchronisation et le rapprochement des sources. Elles se résolvent automatiquement lorsque la situation est corrigée dans la source." %}
+{% if kind_counts %}
+<div class="mb-4 flex flex-wrap gap-2">{% for k, label, n in kind_counts %}<a href="{% querystring type=k page=None etat="ouvertes" %}" class="badge-neutral hover:ring-primary/40">{{ label }} <span class="font-semibold">{{ n }}</span></a>{% endfor %}</div>
+{% endif %}
+<form method="get" class="card mb-4 flex flex-wrap items-end gap-3 p-4">
+    {% for key, value in request.GET.items %}{% if key == "region" or key == "site" or key == "constructeur" or key == "equipement" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+    <div><label class="label" for="f-e">État</label><select id="f-e" name="etat" class="select"><option value="ouvertes" {% if state == "ouvertes" %}selected{% endif %}>Ouvertes</option><option value="resolues" {% if state == "resolues" %}selected{% endif %}>Résolues</option><option value="toutes" {% if state == "toutes" %}selected{% endif %}>Toutes</option></select></div>
+    <div><label class="label" for="f-t">Type</label><select id="f-t" name="type" class="select"><option value="">Tous</option>{% for v, l in kinds %}<option value="{{ v }}" {% if request.GET.type == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-g">Gravité</label><select id="f-g" name="gravite" class="select"><option value="">Toutes</option>{% for v, l in severities %}<option value="{{ v }}" {% if request.GET.gravite == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <button class="btn-primary" type="submit">{% icon "filter" %}Filtrer</button><a class="btn-ghost" href="{% url 'devices:anomalies' %}">Réinitialiser</a>
+</form>
+<div class="card overflow-hidden">
+    {% if page_obj.object_list %}{% include "devices/_anomaly_table.html" with rows=page_obj show_device=True %}{% include "components/pagination.html" with noun="anomalies" %}
+    {% else %}{% include "components/empty.html" with icon="shield-check" title="Aucune anomalie" text="Aucune anomalie ne correspond aux filtres." %}{% endif %}
+</div>
+{% endblock %}

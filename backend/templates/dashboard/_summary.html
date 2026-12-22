@@ -1,0 +1,14 @@
+<div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+    {% for k in kpis_primary %}
+    <a href="{{ k.url }}" class="metric metric-{{ k.key }}" aria-describedby="tip-{{ k.key }}">
+        <span class="metric-icon">{% icon k.icon "h-6 w-6 lg:h-7 lg:w-7" %}</span>
+        <span><span class="block text-sm font-medium">{{ k.short }}</span>
+        <strong class="block text-2xl tracking-tight lg:text-3xl 3xl:text-4xl">{% if k.value == None %}<small class="text-sm">Indisponible</small>{% else %}{{ k.value|nb }}{% endif %}</strong></span>
+        <span class="sr-only">{{ k.label }} · {{ k.sub }}</span>
+    <span role="tooltip" id="tip-{{ k.key }}">{{ k.tip }}</span></a>
+    {% endfor %}
+</div>
+
+<details class="mt-2 text-sm"><summary class="btn-ghost w-fit cursor-pointer">{% icon "info" %}Détail des statistiques</summary>
+<div class="card p-4"><p>Instantané du dernier inventaire synchronisé. Ces catégories se recoupent. Les collectes comptent les nœuds, y compris ceux sans équipement associé hors filtrage. Le statut consolidé tient aussi compte des anomalies de rapprochement.</p>
+<dl class="dl-grid mt-3">{% for label,value in details %}<div><dt>{{ label }}</dt><dd>{{ value|default_if_none:"Indisponible" }}</dd></div>{% endfor %}</dl></div></details>

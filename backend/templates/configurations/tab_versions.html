@@ -1,0 +1,28 @@
+{% extends "devices/_layout.html" %}
+{% load static %}
+{% block tab %}
+<section class="card" aria-labelledby="t-ver">
+    <div class="card-header"><div><h2 id="t-ver" class="card-title">Historique des versions</h2><p class="card-subtitle">{{ page_obj.paginator.count|nb }} version{{ page_obj.paginator.count|pluralize }} · {{ commit_count|nb }} commit{{ commit_count|pluralize }} Git distinct{{ commit_count|pluralize }}</p></div></div>
+    {% if page_obj.object_list %}
+    <form method="get" action="{% url 'devices:tab' device.pk 'comparaison' %}" data-version-picker>
+    {% if can_compare %}<div class="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3 text-sm dark:border-night-700"><span class="text-ink-muted">Sélectionnez une version « De » et une version « À » puis comparez.</span><button class="btn-primary btn-sm ml-auto" type="submit">{% icon "git-compare" %}Comparer la sélection</button></div>{% endif %}
+    <div class="table-wrap"><table class="table">
+        <thead><tr>{% if can_compare %}<th scope="col" class="w-12 text-center">De</th><th scope="col" class="w-12 text-center">À</th>{% endif %}<th scope="col">Date de détection</th><th scope="col">Type</th><th scope="col" class="num">Ajouts</th><th scope="col" class="num">Suppr.</th><th scope="col">Commit</th><th scope="col">Fichier</th><th scope="col">Intervenant</th><th scope="col">Justification</th><th scope="col" class="text-right">Actions</th></tr></thead>
+        <tbody>{% for v in page_obj %}
+        <tr>
+            {% if can_compare %}<td class="text-center"><input class="checkbox" type="radio" name="de" value="{{ v.pk }}" aria-label="Version de départ du {{ v.committed_at|dt }}" {% if forloop.counter == 2 and page_obj.number == 1 %}checked{% endif %} {% if v.change_type == "deleted" %}disabled{% endif %}></td><td class="text-center"><input class="checkbox" type="radio" name="a" value="{{ v.pk }}" aria-label="Version d'arrivée du {{ v.committed_at|dt }}" {% if forloop.first and page_obj.number == 1 %}checked{% endif %} {% if v.change_type == "deleted" %}disabled{% endif %}></td>{% endif %}
+            <td class="whitespace-nowrap">{{ v.committed_at|dt:"s" }}</td>
+            <td>{% badge "change" v.change_type %}</td>
+            <td class="num text-success">+{{ v.lines_added|nb }}</td><td class="num text-danger">−{{ v.lines_removed|nb }}</td>
+            <td class="mono text-xs">{{ v.short_hash }}</td>
+            <td><span class="cell-truncate mono text-xs" title="{{ v.config_file.path }}">{{ v.config_file.path }}</span></td>
+            <td>{% include "configurations/_attribution.html" %}</td>
+            <td>{% include "configurations/_review.html" %}</td>
+            <td class="whitespace-nowrap text-right">{% if v.change_type != "deleted" %}<a class="btn-ghost btn-sm" href="{% url 'configurations:version' v.pk %}" title="Afficher cette version">{% icon "file-code" %}<span class="sr-only">Afficher</span></a>{% if can_compare %}<a class="btn-ghost btn-sm" href="{% url 'devices:tab' device.pk 'comparaison' %}?a={{ v.pk }}" title="Comparer avec la version précédente">{% icon "git-compare" %}<span class="sr-only">Comparer</span></a>{% endif %}{% endif %}<a class="btn-ghost btn-sm" href="{% url 'configurations:change' v.pk %}" title="Détails">{% icon "info" %}<span class="sr-only">Détails</span></a></td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    </form>
+    {% include "components/pagination.html" with noun="versions" %}
+    {% else %}{% include "components/empty.html" with icon="history" title="Aucune version" text="Aucune version de configuration n'est rattachée à cet équipement." %}{% endif %}
+</section>
+{% endblock %}

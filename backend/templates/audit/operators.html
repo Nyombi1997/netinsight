@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Intervenants{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Intervenants" subtitle="Activité des agents et ingénieurs sur les équipements, établie à partir des journaux d'accès (Syslog, TACACS+, RADIUS). Aucune note de performance n'est calculée." %}
+{% if not logging_sources %}
+<div class="alert-info mb-4">{% icon "unplug" "mt-0.5" %}<div><p class="font-medium">Source de journalisation non configurée</p><p>Aucune source Syslog, TACACS+ Accounting ou RADIUS n'est active : les indicateurs ci-dessous restent vides. Les intervenants ne sont jamais déduits des commits Git Oxidized ni des connexions au portail.</p></div></div>
+{% endif %}
+{% if sources %}<div class="mb-4 flex flex-wrap gap-2">{% for s in sources %}<span class="{% if s.is_enabled %}badge-success{% else %}badge-neutral{% endif %} max-w-full whitespace-normal">{% icon "radio-tower" "h-3 w-3" %}{{ s.name }} · {{ s.get_kind_display }}{% if s.is_demo %} · fictive{% endif %}{% if s.last_event_at %} · dernier événement {{ s.last_event_at|ago }}{% endif %}</span>{% endfor %}</div>{% endif %}
+<form method="get" class="card mb-4 flex flex-wrap items-end gap-3 p-4">
+    {% include "components/period_filter.html" %}
+    <div><label class="label" for="f-ag">Agent</label><select id="f-ag" name="agent" class="select"><option value="">Tous</option>{% for o in all_operators %}<option value="{{ o.pk }}" {% if request.GET.agent == o.pk|stringformat:"s" %}selected{% endif %}>{{ o.display_name }}</option>{% endfor %}</select></div>
+    {% if teams %}<div><label class="label" for="f-eq">Équipe / profil</label><select id="f-eq" name="equipe" class="select"><option value="">Toutes</option>{% for t in teams %}<option value="{{ t }}" {% if request.GET.equipe == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>{% endif %}
+    <div><label class="label" for="f-region">Région</label><select id="f-region" name="region" class="select"><option value="">Toutes</option>{% for r in regions %}<option value="{{ r.pk }}" {% if request.GET.region == r.pk|stringformat:"s" %}selected{% endif %}>{{ r.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-site">Site</label><select id="f-site" name="site" class="select"><option value="">Tous</option>{% for s in sites %}<option value="{{ s.pk }}" {% if request.GET.site == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+    {% include "components/device_filter.html" %}
+    <button class="btn-primary" type="submit">{% icon "filter" %}Filtrer</button><a class="btn-ghost" href="{% url 'audit:operators' %}">Réinitialiser</a>
+</form>
+<section class="card mb-4 overflow-hidden" aria-labelledby="t-ops"><div class="card-header"><div><h2 id="t-ops" class="card-title">Indicateurs par intervenant</h2><p class="card-subtitle">{{ period.label }} · « à vérifier » regroupe les attributions corrélées ou ambiguës, distinctes des attributions confirmées · horaires ouvrés : {{ working_hours }}</p></div></div>
+{% if rows %}
+<div class="table-wrap"><table class="table" data-local-table>
+    <thead><tr><th scope="col">Intervenant</th><th scope="col">Équipe</th><th scope="col" class="num">Connexions réseau</th><th scope="col" class="num">Échouées</th><th scope="col" class="num">Changements confirmés</th><th scope="col" class="num">À vérifier</th><th scope="col" class="num">Équipements</th><th scope="col" class="num">Sites</th><th scope="col" class="num">Hors horaires</th></tr></thead>
+    <tbody>{% for r in rows %}
+    <tr>
+        <td><a class="font-medium text-primary hover:underline" href="{% url 'audit:operator_detail' r.op.pk %}{% qs %}">{{ r.op.display_name }}</a>{% if r.op.is_demo %} <span class="badge-accent">fictif</span>{% endif %}{% if not r.op.is_active %} <span class="badge-neutral">inactif</span>{% endif %}</td>
+        <td class="text-xs">{{ r.op.team|missing:"—" }}</td>
+        <td class="num">{{ r.logins|nb }}</td><td class="num {% if r.failures %}text-danger{% endif %}">{{ r.failures|nb }}</td>
+        <td class="num font-semibold">{{ r.confirmed|nb }}</td><td class="num text-warning">{{ r.uncertain|nb }}</td>
+        <td class="num">{{ r.devices|nb }}</td><td class="num">{{ r.sites|nb }}</td><td class="num">{{ r.off_hours|nb }}</td>
+    </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}{% include "components/empty.html" with icon="users" title="Aucun intervenant" text="Aucun intervenant n'est déclaré. Ils sont créés à partir des comptes réseau personnels lorsque des journaux d'accès sont disponibles." %}{% endif %}
+</section>
+<div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+    {% include "components/chart_card.html" with id="op_confirmed" title="Changements confirmés par intervenant" subtitle="Volume d'activité, sans valeur de performance" empty="Aucun changement confirmé sur la période." %}
+    {% include "components/chart_card.html" with id="op_devices" title="Équipements concernés par intervenant" empty="Aucun équipement concerné sur la période." %}
+    {% include "components/chart_card.html" with id="op_hours" title="Interventions confirmées par heure" subtitle="Heure réelle d'intervention (Africa/Kinshasa)" empty="Aucune intervention horodatée." %}
+    {% include "components/chart_card.html" with id="op_days" title="Interventions confirmées par jour de la semaine" empty="Aucune intervention horodatée." %}
+</div>
+<section class="card mt-4" aria-labelledby="t-zone"><div class="card-header"><h2 id="t-zone" class="card-title">Changements confirmés par zone</h2></div>
+{% if zone_rows %}<div class="table-wrap"><table class="table" data-local-table><thead><tr><th scope="col">Région</th><th scope="col" class="num">Changements confirmés</th><th scope="col" class="num">Intervenants distincts</th></tr></thead><tbody>{% for z in zone_rows %}<tr><td>{{ z.device__site__region__name|default:"Non renseignée" }}</td><td class="num">{{ z.n|nb }}</td><td class="num">{{ z.ops }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}{% include "components/empty.html" with icon="map" title="Aucune donnée" %}{% endif %}</section>
+{% for id, spec in specs.items %}{% with "spec-"|add:id as sid %}{{ spec|json_script:sid }}{% endwith %}{% endfor %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/chart.umd.min.js' %}"></script><script src="{% static 'js/charts.js' %}"></script>{% endblock %}

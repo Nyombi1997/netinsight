@@ -1,17 +1,44 @@
-# Config Portal
+# NetInsight by Liquid IT (Config Portal)
 
-Portail de supervision des sauvegardes et des changements de
-configurations réseau, destiné à l'équipe NOC. Il exploite NetBox
-(métadonnées des équipements), Oxidized (collectes) et Git
-(historique des configurations).
+Plateforme de supervision des sauvegardes, d'analyse des changements de
+configuration réseau et de traçabilité des interventions, destinée à
+l'équipe NOC. Elle exploite NetBox (métadonnées des équipements),
+Oxidized (collectes) et Git (historique des configurations).
+
+« NetInsight by Liquid IT » est l'identité visuelle de l'application ;
+les noms techniques (dépôt, répertoires, base, conteneurs, services)
+restent `config-portal`.
 
 Les règles de développement sont dans [AGENTS.md](AGENTS.md) :
 à lire avant toute intervention.
 
+## Parcours de supervision
+
+Le tableau de bord ouvre les listes filtrées. Sous **Changements**, le
+journal [Connexions réseau](http://127.0.0.1:8095/connexions-reseau/)
+réunit les événements d’accès aux équipements autorisés. Le journal
+des connexions au portail reste dans **Administration**. Voir le
+[guide fonctionnel](docs/fonctionnalites.md) pour les permissions et
+les règles d’attribution.
+
 ## État actuel
 
 Version de production : **v0.1.0** — version en développement local :
-**v0.2.0** (moteur de synchronisation et mode démonstration, non déployée).
+**v0.3.2** en validation locale. Aucun déploiement.
+
+Cette version conserve l’interface 0.3.1. Consulter le
+[rapport 0.3.2](docs/rapport-0.3.2.md), la [politique de sécurité](docs/security.md),
+la [matrice des permissions](docs/permissions.md) et la
+[liste de contrôle de production](docs/production-checklist.md).
+Les sondes publiques `/health/live/` et `/health/ready/` indiquent
+respectivement la disponibilité du processus et de la base du portail.
+Les connecteurs externes ne sont jamais interrogés par ces sondes.
+
+Le [rapport 0.3.1](docs/rapport-0.3.1.md) décrit les contrôles et les limites.
+Voir aussi les [captures](docs/captures/v0.3.1/), les
+[règles des indicateurs](docs/fonctionnalites.md) et la
+[démonstration locale](docs/demo.md). Une nouvelle démonstration utilise
+l’heure courante. Une démonstration existante conserve sa référence.
 
 - Django 5.2, Python 3.13, PostgreSQL 17, Gunicorn, Docker Compose.
 - Authentification obligatoire, CSRF, sessions de 30 minutes
@@ -30,8 +57,23 @@ Version de production : **v0.1.0** — version en développement local :
 - Consultation des données importées dans Django Admin, en lecture seule.
 - Service `sync` (toutes les 10 minutes) préparé dans Docker Compose,
   **non activé**.
-- Tableau de bord minimal : la refonte graphique fera l'objet d'une
-  intervention distincte.
+- **0.3.0** — interface NetInsight (navigation horizontale, mode clair et
+  sombre, Tailwind compilé localement, Chart.js, icônes Lucide, police
+  Inter locale, aucun CDN) et modules fonctionnels :
+  tableau de bord filtrable, inventaire, fiche équipement à onglets,
+  sauvegardes, anomalies, analyse par zone, journal des changements,
+  comparateur de configurations masquées, recherche dans les
+  configurations, changements à justifier, fenêtres de maintenance,
+  intervenants, journal d'audit, connexions au portail, administration
+  des comptes et paramètres
+  ([docs/fonctionnalites.md](docs/fonctionnalites.md)).
+- Profils Lecteur, Ingénieur et Administrateur (groupes Django,
+  `python manage.py init_roles`), périmètre optionnel par région ou site.
+
+Le [rapport de vérification locale de la 0.3.0](docs/rapport-0.3.0.md)
+regroupe les résultats, les limites et les captures de la démonstration.
+
+![Tableau de bord de démonstration](docs/captures/ni-dashboard-1366.png)
 
 ## Structure
 
@@ -48,8 +90,10 @@ backend/                Projet Django (config/ + applications)
     demo/               Jeu de données et dépôt Git de démonstration
     management/commands sync_network, sync_scheduler, seed_demo
   templates/            Gabarits Django
-  static/               Ressources statiques locales
+  static/               Ressources statiques locales (css/, fonts/, vendor/
+                        et img/icons.svg sont générés par frontend/)
   var/                  Données locales générées (exclu de Git)
+frontend/               Compilation locale Tailwind, police, Chart.js, icônes
 docker/Dockerfile       Image de l'application
 docker-compose.yml      Production (VM, port 8090)
 docker-compose.dev.yml  Développement local (port 8095)
@@ -66,7 +110,7 @@ docs/                   Documentation détaillée
 | Emplacement | `/home/beni/projects/config-portal` | `oxidized@10.169.153.250:/home/oxidized/config-portal` |
 | Compose | `docker-compose.dev.yml` | `docker-compose.yml` |
 | Projet Compose | `config-portal-dev` | `config-portal` |
-| Conteneurs | `config-portal-dev-web`, `config-portal-dev-db` (+ `config-portal-dev-sync`, profil `sync`) | `config-portal-web`, `config-portal-db` (+ `config-portal-sync`, profil `sync`, non activé) |
+| Conteneurs | `config-portal-dev-web`, `config-portal-dev-db` (+ `config-portal-dev-sync`, profil `sync`) | `config-portal-web`, `config-portal-db` (+ `config-portal-sync`, profil `sync`, et `config-portal-reader`, profil `reader`, non activés) |
 | Volume PostgreSQL | `config_portal_dev_postgres_data` | `config-portal_portal_postgres_data` |
 | Secrets | `.env.local` (généré) | `.env` (sur la VM uniquement) |
 | Serveur | `runserver` avec rechargement | Gunicorn |
@@ -90,6 +134,21 @@ Créer son administrateur local (mot de passe saisi de façon interactive) :
 ```bash
 docker compose -f docker-compose.dev.yml --env-file .env.local \
     exec web python manage.py createsuperuser
+```
+
+Initialiser ou mettre à jour les profils (idempotent, exécuté aussi
+automatiquement après chaque `migrate`) :
+
+```bash
+docker compose -f docker-compose.dev.yml --env-file .env.local \
+    exec web python manage.py init_roles
+```
+
+Recompiler les ressources graphiques après modification d'un gabarit,
+d'une classe Tailwind ou d'une icône :
+
+```bash
+./scripts/build-assets.sh
 ```
 
 Détails : [docs/development.md](docs/development.md).
@@ -130,23 +189,38 @@ Fonctionnement, sauvegardes et retour arrière :
   web ne le reçoit pas.
 - Erreurs et journaux des intégrations nettoyés de toute information
   sensible.
+- Configurations : secrets masqués côté serveur avant affichage,
+  comparaison et recherche par POST (Cisco, Juniper, Huawei, MikroTik, FortiOS,
+  blocs PEM) ; restitution bloquée si un format sensible n'est pas
+  reconnu ; seules les références Git enregistrées sont lues ; pages
+  non mises en cache ; chaque consultation est journalisée.
+- En production, le service web ne monte pas le dépôt Git : la lecture
+  passe par le service interne `config-reader` (désactivé par défaut).
+- Journal d'audit immuable (Django et déclencheur PostgreSQL) ; aucun
+  mot de passe, jeton ni terme de recherche n'y est enregistré.
+- En-têtes de sécurité : Content-Security-Policy sans script en ligne,
+  Permissions-Policy, Cross-Origin-Opener-Policy.
 
 ## Points ouverts
 
-- Verrouillage django-axes par identifiant seul : l'avertissement
-  `axes.W006` recommande d'ajouter l'adresse IP. Choix à arbitrer
-  (un verrouillage par IP peut bloquer toute l'équipe NOC derrière
-  une même adresse).
-- HTTPS de production à mettre en place (`SECURE_PROXY_SSL_HEADER`,
-  `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, HSTS, proxy inverse).
-- `backend/requirements.txt` utilise des plages de versions : prévoir
-  un fichier de versions figées pour des constructions reproductibles.
-- Aucun contrôle de santé (`healthcheck`) sur le service web de
-  production.
-- Profils Lecteur / Ingénieur / Administrateur et interface (Tailwind,
-  Chart.js, Lucide) restent à développer.
+- Verrouillage par identifiant maintenu pour le NOC. Compléter la protection
+  par une limitation de débit au proxy avant ouverture (axes.W006).
+- HTTPS préparé mais inactif. Valider le proxy, les cookies sécurisés et
+  la stratégie de redirection et HSTS avant exposition.
+- Les versions Python et frontend sont verrouillées. La reconstruction à froid
+  de l’image nécessite des dépôts de paquets approuvés.
 - Synchronisation validée uniquement sur données fictives et simulations :
   activation en production à faire après un `--dry-run` sur la VM.
 - Pas encore d'interface de validation manuelle des correspondances.
-- Affichage masqué des configurations et comparaison des versions
-  (profil Ingénieur) restent à développer.
+- Intervenants : aucune source Syslog, TACACS+ ou RADIUS n'est
+  raccordée ; les modèles, la corrélation et les écrans sont prêts, mais
+  aucun collecteur n'est implémenté. Sans source, l'interface affiche
+  « Source de journalisation non configurée ».
+- Jira : non intégré (références de ticket saisies manuellement).
+- Contrôles de conformité (page 4 du PDF) : architecture préparée,
+  aucun contrôle ni score affiché.
+- Carte géographique : en attente de coordonnées dans NetBox.
+- Modules départementaux (Commercial, Finance, NOC, SOC…) : registre de
+  modules prévu dans `core/navigation.py`, aucun module créé.
+- Voir les limites détaillées dans
+  [docs/fonctionnalites.md](docs/fonctionnalites.md#limites-connues).

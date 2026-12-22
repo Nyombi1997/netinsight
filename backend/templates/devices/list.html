@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Équipements{% endblock %}
+{% block content %}
+<div class="mb-5 flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight lg:text-[28px]">Équipements</h1>
+        <p data-inventory-count role="status" class="mt-1 text-sm text-ink-muted dark:text-night-400">Inventaire consolidé NetBox, Oxidized et Git · {{ page_obj.paginator.count|nb }} équipement{{ page_obj.paginator.count|pluralize }} correspondant{{ page_obj.paginator.count|pluralize }} aux filtres</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+        <div class="relative" data-menu>
+            <button type="button" class="btn-secondary" data-menu-button aria-expanded="false" aria-haspopup="true">{% icon "columns-3" %}Colonnes</button>
+            <div class="menu right-0 w-64" data-menu-panel hidden data-columns="devices" data-table="table-devices" data-default-hidden="role,tentative">
+                <p class="menu-label">Colonnes visibles</p>
+                {% for key, label in columns %}
+                <label class="menu-item cursor-pointer"><input type="checkbox" class="checkbox" data-col-toggle="{{ key }}" checked>{{ label }}</label>
+                {% endfor %}
+            </div>
+        </div>
+        {% if can_export %}<a data-inventory-export class="btn-secondary" href="{% url 'devices:export' %}{% qs %}">{% icon "download" %}Exporter (CSV)</a>{% endif %}
+    </div>
+</div>
+
+<form data-inventory method="get" class="card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8" aria-label="Filtres de l'inventaire">
+    <div class="sm:col-span-2">
+        <label class="label" for="f-q">Recherche</label>
+        <div class="relative"><span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">{% icon "search" %}</span>
+        <input id="f-q" name="q" type="search" class="input pl-9" placeholder="Nom, adresse IP, numéro de série" value="{{ request.GET.q|default:'' }}" maxlength="100"></div>
+    </div>
+    <div><label class="label" for="f-region">Région</label><select id="f-region" name="region" class="select"><option value="">Toutes</option>{% for r in regions %}<option value="{{ r.pk }}" {% if request.GET.region == r.pk|stringformat:"s" %}selected{% endif %}>{{ r.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-site">Site</label><select id="f-site" name="site" class="select"><option value="">Tous</option>{% for s in sites %}<option value="{{ s.pk }}" {% if request.GET.site == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-constructeur">Constructeur</label><select id="f-constructeur" name="constructeur" class="select"><option value="">Tous</option>{% for m in manufacturers %}<option value="{{ m.pk }}" {% if request.GET.constructeur == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-modele">Modèle</label><select id="f-modele" name="modele" class="select"><option value="">Tous</option>{% for t in device_types %}<option value="{{ t.pk }}" {% if request.GET.modele == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.model }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-role">Rôle</label><select id="f-role" name="role" class="select"><option value="">Tous</option>{% for r in roles %}<option value="{{ r }}" {% if request.GET.role == r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-statut">Statut</label><select id="f-statut" name="statut" class="select"><option value="">Tous (hors archivés)</option>{% for v, l in statuses %}<option value="{{ v }}" {% if request.GET.statut == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="f-supervision">Supervision</label><select id="f-supervision" name="supervision" class="select"><option value="">Indifférent</option><option value="oui" {% if request.GET.supervision == "oui" %}selected{% endif %}>Supervisés</option><option value="non" {% if request.GET.supervision == "non" %}selected{% endif %}>Non supervisés (NetBox)</option></select></div>
+    <div><label class="label" for="f-collecte">Dernière collecte</label><select id="f-collecte" name="collecte" class="select"><option value="">Indifférent</option>{% for v, l in collection_statuses %}<option value="{{ v }}" {% if request.GET.collecte == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="flex items-end"><label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" name="jamais_sauvegarde" value="1" {% if request.GET.jamais_sauvegarde == "1" %}checked{% endif %}>Jamais sauvegardés</label></div>
+    <div class="flex items-end"><label class="flex items-center gap-2 text-sm"><input type="checkbox" class="checkbox" name="archives" value="1" {% if request.GET.archives == "1" %}checked{% endif %}>Inclure les archivés</label></div>
+    {% if request.GET.equipement %}<input type="hidden" name="equipement" value="{{ request.GET.equipement }}">{% endif %}
+    <input type="hidden" name="tri" value="{{ sort }}">
+    <div class="flex items-end gap-2 sm:col-span-2 2xl:col-span-2"><button class="btn-primary" type="submit">{% icon "filter" %}Filtrer</button><a class="btn-ghost" href="{% url 'devices:list' %}">Réinitialiser</a></div>
+</form>
+
+<div data-inventory-results class="card overflow-hidden">
+    {% if page_obj.object_list %}
+    <div class="table-wrap">
+        <table class="table" id="table-devices">
+            <thead><tr>
+                {% sort_th "nom" "Nom" %}
+                {% sort_th "ip" "Adresse IP" col="ip" %}
+                {% sort_th "region" "Région" col="region" %}
+                {% sort_th "site" "Site" col="site" %}
+                {% sort_th "constructeur" "Constructeur" col="constructeur" %}
+                {% sort_th "modele" "Modèle" col="modele" %}
+                {% sort_th "role" "Rôle" col="role" %}
+                {% sort_th "statut" "Statut de supervision" col="statut" %}
+                {% sort_th "tentative" "Dernière tentative" col="tentative" %}
+                {% sort_th "sauvegarde" "Dernière sauvegarde" col="sauvegarde" %}
+                {% sort_th "modification" "Dernière modification" col="modification" %}
+                {% sort_th "versions" "Versions" "num" col="versions" %}
+                <th scope="col"><span class="sr-only">Actions</span></th>
+            </tr></thead>
+            <tbody>
+            {% for d in page_obj %}
+            <tr>
+                <td class="max-w-[16rem]"><a class="block truncate font-medium text-primary hover:underline" href="{% url 'devices:detail' d.pk %}" title="{{ d }}">{{ d }}</a>{% if not d.netbox_id %}<span class="text-xs text-ink-muted">Absent de NetBox</span>{% endif %}</td>
+                <td data-copy-value data-col="ip" class="mono whitespace-nowrap">{{ d.primary_ip|missing:"—" }}</td>
+                <td data-col="region" class="whitespace-nowrap">{{ d.site.region|missing:"—" }}</td>
+                <td data-col="site" class="whitespace-nowrap">{{ d.site|missing:"—" }}</td>
+                <td data-col="constructeur" class="whitespace-nowrap">{{ d.device_type.manufacturer|missing:"—" }}</td>
+                <td data-col="modele" class="whitespace-nowrap">{{ d.device_type|missing:"—" }}</td>
+                <td data-col="role" class="whitespace-nowrap">{{ d.role|missing:"—" }}</td>
+                <td data-col="statut">{% badge "device" d.status %}</td>
+                <td data-col="tentative" class="whitespace-nowrap">{% if d.last_attempt_at %}{{ d.last_attempt_at|dt }}{% else %}<span class="missing">—</span>{% endif %}</td>
+                <td data-col="sauvegarde" class="whitespace-nowrap">{% if d.last_success_at %}{{ d.last_success_at|dt }}{% elif d.in_oxidized %}<span class="font-medium text-danger">Jamais</span>{% else %}<span class="missing">—</span>{% endif %}</td>
+                <td data-col="modification" class="whitespace-nowrap">{% if d.last_change_at %}{{ d.last_change_at|dt }}{% else %}<span class="missing">—</span>{% endif %}</td>
+                <td data-col="versions" class="num">{{ d.version_count|nb }}</td>
+                <td class="text-right"><a class="btn-ghost btn-sm" href="{% url 'devices:detail' d.pk %}" aria-label="Fiche de {{ d }}">{% icon "chevron-right" %}</a></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "components/pagination.html" with noun="équipements" %}
+    {% else %}
+    {% include "components/empty.html" with icon="server-off" title="Aucun équipement" text="Aucun équipement ne correspond aux filtres. Modifiez ou réinitialisez les critères." %}
+    {% endif %}
+</div>
+{% endblock %}

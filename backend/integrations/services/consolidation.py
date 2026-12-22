@@ -169,6 +169,40 @@ def consolidate_devices(now):
     return counts
 
 
+def assign_versions_to_devices():
+    """Rattache chaque version de configuration à son équipement.
+
+    Même règle que les agrégats : fichiers des sources associées à
+    l'équipement et leurs prédécesseurs (renommages). Les versions d'un
+    historique orphelin restent sans équipement. Idempotent.
+    """
+    all_files = {cf.pk: cf for cf in ConfigFile.objects.all()}
+    files_by_node = defaultdict(list)
+    for cf in all_files.values():
+        cf.renamed_from = all_files.get(cf.renamed_from_id)
+        if cf.node_id:
+            files_by_node[cf.node_id].append(cf)
+
+    file_device = {}
+    matches = (SourceMatch.objects.filter(device__isnull=False)
+               .order_by("-is_active", "id").values_list("device_id", "node_id"))
+    for device_id, node_id in matches:
+        for cf in files_by_node.get(node_id, []):
+            for item in cf.lineage():
+                file_device.setdefault(item.pk, device_id)
+
+    by_device = defaultdict(list)
+    for file_id, device_id in file_device.items():
+        by_device[device_id].append(file_id)
+    updated = 0
+    for device_id, file_ids in by_device.items():
+        updated += (ConfigVersion.objects.filter(config_file_id__in=file_ids)
+                    .exclude(device_id=device_id).update(device_id=device_id))
+    updated += (ConfigVersion.objects.exclude(config_file_id__in=list(file_device))
+                .filter(device__isnull=False).update(device=None))
+    return updated
+
+
 def _identification(device, match, to_verify):
     if match is not None:
         if device.netbox_id is None:

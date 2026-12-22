@@ -18,6 +18,7 @@ SECRET_ENV_VARS = (
     "DJANGO_SECRET_KEY",
     "POSTGRES_PASSWORD",
     "OXIDIZED_PASSWORD",
+    "CONFIG_READER_TOKEN",
 )
 
 REDACTED = "[masqué]"
@@ -76,17 +77,22 @@ class RedactSecretsFilter(logging.Filter):
     """Filtre de journalisation qui masque les secrets des messages."""
 
     def filter(self, record):
+        if record.name.startswith(("django.request", "django.security", "axes")):
+            record.msg = "Événement de sécurité HTTP (%s)"
+            record.args = (getattr(record, "status_code", "-"),)
+            record.exc_info = record.exc_text = None
+            return True
         try:
             message = record.getMessage()
         except Exception:  # pragma: no cover - message mal formé
-            return True
+            return False
         record.msg = redact(message)
         record.args = ()
         if record.exc_info:
             # La trace complète peut contenir des secrets : on ne garde
-            # que le type et le message masqué de l'exception.
+            # que le type de l’exception.
             exc = record.exc_info[1]
-            record.msg = f"{record.msg} ({exc.__class__.__name__}: {sanitize_error(exc)})"
+            record.msg = f"{record.msg} ({exc.__class__.__name__})"
             record.exc_info = None
             record.exc_text = None
         return True

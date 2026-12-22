@@ -12,6 +12,7 @@ d'un équipement renommé.
 
 from django.db import models
 
+from devices.models import Device
 from integrations.models import OxidizedNode
 
 
@@ -94,20 +95,36 @@ class ConfigVersion(models.Model):
         on_delete=models.SET_NULL, related_name="+",
     )
     previous_commit_hash = models.CharField("commit précédent", max_length=64, blank=True)
+    # Équipement auquel l'historique est rattaché (renseigné par la
+    # consolidation, y compris pour les anciens noms d'un équipement renommé).
+    device = models.ForeignKey(
+        Device, verbose_name="équipement", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="config_versions",
+    )
 
     class Meta:
         verbose_name = "version de configuration"
         verbose_name_plural = "versions de configuration"
         ordering = ["-committed_at", "-id"]
+        permissions = [
+            ("view_config_content", "Consulter les configurations masquées"),
+            ("compare_versions", "Comparer les versions de configuration"),
+            ("search_config", "Rechercher dans les configurations masquées"),
+        ]
         constraints = [
             models.UniqueConstraint(fields=["config_file", "commit"], name="uniq_version_per_file_commit"),
         ]
         indexes = [
             models.Index(fields=["config_file", "-committed_at"], name="version_file_date_idx"),
+            models.Index(fields=["device", "-committed_at"], name="version_device_date_idx"),
         ]
 
     def __str__(self):
         return f"{self.config_file} @ {self.commit}"
+
+    @property
+    def short_hash(self):
+        return self.commit.hash[:10] if self.commit_id else ""
 
 
 class ChangeStatistic(models.Model):

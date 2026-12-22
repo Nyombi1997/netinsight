@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Journal d'audit{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Journal d'audit" subtitle="Actions réalisées dans le portail. Le journal est en lecture seule : il ne peut être ni modifié ni supprimé depuis l'interface. Aucun mot de passe, jeton ou terme de recherche n'y est enregistré." %}
+{% include "audit/_event_filters.html" %}
+<div class="card overflow-hidden">{% include "audit/_event_table.html" %}</div>
+{% endblock %}

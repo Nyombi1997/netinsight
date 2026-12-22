@@ -74,7 +74,7 @@ def build_repository(path, commits, anchor=""):
     _git(path, "init", "--bare", "--quiet", "--initial-branch=main", path)
     _git(path, "fast-import", "--quiet", "--date-format=raw", input_bytes=fast_import_stream(commits))
     with open(os.path.join(path, "description"), "w", encoding="utf-8") as handle:
-        handle.write(f"{MARKER}\nanchor={anchor}\n")
+        handle.write(f"{MARKER}\nanchor={anchor}\ngenerator=0.3.1\n")
     return _git(path, "rev-parse", "HEAD")
 
 
@@ -89,6 +89,11 @@ def _description(path):
 def is_demo_repository(path):
     lines = _description(path)
     return bool(lines) and lines[0].strip() == MARKER
+
+
+def legacy_history(path):
+    """Les dépôts 0.3.0 conservent la répartition temporelle initiale."""
+    return is_demo_repository(path) and "generator=0.3.1" not in _description(path)
 
 
 def read_anchor(path):

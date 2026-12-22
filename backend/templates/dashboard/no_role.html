@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Accueil{% endblock %}
+{% block content %}
+<div class="card mx-auto max-w-xl p-8 text-center">
+    <span class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-primary">{% icon "user-round-cog" "h-6 w-6" %}</span>
+    <h1 class="text-xl font-bold">Bienvenue, {{ user|display_name }}</h1>
+    <p class="mt-2 text-sm text-ink-muted dark:text-night-400">Votre connexion est établie, mais aucun profil (Lecteur, Ingénieur ou Administrateur) n'est encore attribué à votre compte. Contactez un administrateur du portail pour obtenir l'accès aux données.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "devices/_layout.html" %}
+{% load static %}
+{% block tab %}
+<section class="card overflow-hidden" aria-labelledby="t-cfg">
+    <div class="card-header">
+        <div><h2 id="t-cfg" class="card-title">Configuration actuelle (masquée)</h2>
+        {% if version %}<p class="card-subtitle">Version du {{ version.committed_at|dt:"s" }} · commit <span class="mono">{{ version.short_hash }}</span> · {{ version.config_file.path }}</p>{% endif %}</div>
+        {% if version %}<div class="flex gap-2"><a class="btn-secondary btn-sm" href="{% url 'devices:tab' device.pk 'versions' %}">{% icon "history" %}Historique</a>{% if perms.configurations.compare_versions %}<a class="btn-primary btn-sm" href="{% url 'devices:tab' device.pk 'comparaison' %}?a={{ version.pk }}">{% icon "git-compare" %}Comparer avec la précédente</a>{% endif %}</div>{% endif %}
+    </div>
+    {% if not version %}
+    {% include "components/empty.html" with icon="file-x" title="Aucune version enregistrée" text="Aucune sauvegarde de configuration n'est rattachée à cet équipement dans l'historique Git." %}
+    {% elif document %}
+    <div class="px-4 pt-3"><p class="alert-info text-xs">{% icon "shield-check" "mt-0.5" %}<span>Les secrets (mots de passe, clés, communautés SNMP, certificats) sont masqués côté serveur avant l'affichage. Cette consultation est journalisée.</span></p></div>
+    {% include "configurations/_code.html" %}
+    {% else %}
+    <div class="p-5">{% include "configurations/_reader_status.html" %}</div>
+    {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/diff.js' %}"></script>{% endblock %}

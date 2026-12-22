@@ -19,7 +19,7 @@ from .dataset import (
     OXIDIZED_URL,
     build_dataset,
 )
-from .gitbuilder import read_anchor
+from .gitbuilder import legacy_history, read_anchor
 from .transport import JsonTransport, paginated, session_with
 
 DEMO_PAGE_SIZE = 50
@@ -50,7 +50,7 @@ def demo_transport(dataset):
 def build_demo_connectors(dataset=None, git_path=None):
     git_path = git_path or settings.DEMO_GIT_PATH
     if dataset is None:
-        dataset = build_dataset(parse_anchor(read_anchor(git_path)))
+        dataset = build_dataset(parse_anchor(read_anchor(git_path)), legacy=legacy_history(git_path))
     session = session_with(demo_transport(dataset))
     connectors = Connectors(is_demo=True)
     connectors.netbox = NetBoxClient(NETBOX_URL, DEMO_TOKEN, page_size=DEMO_PAGE_SIZE, session=session)

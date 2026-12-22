@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Version {{ version.short_hash }} — {{ device }}{% endblock %}
+{% block content %}
+{% url 'devices:list' as list_url %}
+<nav aria-label="Fil d'Ariane" class="mb-2 flex flex-wrap items-center gap-1 text-xs text-ink-muted"><a class="hover:text-primary" href="{{ list_url }}">Équipements</a>{% icon "chevron-right" "h-3 w-3" %}<a class="hover:text-primary" href="{% url 'devices:detail' device.pk %}">{{ device }}</a>{% icon "chevron-right" "h-3 w-3" %}<a class="hover:text-primary" href="{% url 'devices:tab' device.pk 'versions' %}">Historique</a>{% icon "chevron-right" "h-3 w-3" %}<span>{{ version.short_hash }}</span></nav>
+{% include "components/page_header.html" with title="Version de configuration" %}
+<div class="card mb-4"><dl class="dl-grid p-5">
+    <div><dt>Équipement</dt><dd><a class="text-primary hover:underline" href="{% url 'devices:detail' device.pk %}">{{ device }}</a></dd></div>
+    <div><dt>Site / région</dt><dd>{{ device.site|missing:"—" }}{% if device.site.region %} · {{ device.site.region }}{% endif %}</dd></div>
+    <div><dt>Date de détection</dt><dd>{{ version.committed_at|dt:"s" }}</dd></div>
+    <div><dt>Commit Git</dt><dd class="mono">{{ version.short_hash }}</dd></div>
+    <div><dt>Type</dt><dd>{% badge "change" version.change_type %}</dd></div>
+    <div><dt>Lignes</dt><dd><span class="text-success">+{{ version.lines_added }}</span> / <span class="text-danger">−{{ version.lines_removed }}</span></dd></div>
+</dl>
+<div class="flex flex-wrap gap-2 border-t border-line px-5 py-3 dark:border-night-700"><a class="btn-secondary btn-sm" href="{% url 'configurations:change' version.pk %}">{% icon "info" %}Détails du changement</a>{% if perms.configurations.compare_versions %}<a class="btn-primary btn-sm" href="{% url 'devices:tab' device.pk 'comparaison' %}?a={{ version.pk }}">{% icon "git-compare" %}Comparer avec la précédente</a>{% endif %}</div></div>
+<section class="card overflow-hidden" aria-label="Contenu masqué">
+{% if document %}{% include "configurations/_code.html" %}{% else %}<div class="p-5">{% include "configurations/_reader_status.html" %}</div>{% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/diff.js' %}"></script>{% endblock %}

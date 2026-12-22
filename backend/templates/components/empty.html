@@ -1,0 +1,5 @@
+<div class="empty">
+    <span class="rounded-full bg-slate-100 p-3 text-slate-400 dark:bg-night-800">{% icon icon|default:"inbox" "h-6 w-6" %}</span>
+    <p class="font-medium text-ink dark:text-slate-200">{{ title|default:"Aucun résultat" }}</p>
+    {% if text %}<p class="max-w-md">{{ text }}</p>{% endif %}
+</div>

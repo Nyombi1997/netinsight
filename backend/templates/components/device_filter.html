@@ -1,0 +1,7 @@
+<div>
+    <label class="label" for="f-equipement">Équipement</label>
+    <select id="f-equipement" name="equipement" class="select max-w-64">
+        <option value="">Tous</option>
+        {% for d in device_choices %}<option value="{{ d.pk }}" {% if request.GET.equipement == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }} · #{{ d.pk }}</option>{% endfor %}
+    </select>
+</div>

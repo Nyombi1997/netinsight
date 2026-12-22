@@ -30,6 +30,9 @@ class Command(BaseCommand):
         parser.add_argument("--once", action="store_true", help="Une seule itération puis arrêt.")
 
     def handle(self, *args, **options):
+        from django.core.management import call_command
+
+        call_command("check_portal_data")
         self.stopping = False
         signal.signal(signal.SIGTERM, self._stop)
         signal.signal(signal.SIGINT, self._stop)

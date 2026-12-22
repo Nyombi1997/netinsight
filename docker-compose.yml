@@ -37,7 +37,10 @@ services:
 
     environment:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?missing}
-      DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
+      DJANGO_DEBUG: "False"
+      PORTAL_HTTPS: ${PORTAL_HTTPS:-false}
+      TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}
       DJANGO_TIME_ZONE: ${DJANGO_TIME_ZONE}
       POSTGRES_DB: ${POSTGRES_DB}
@@ -47,10 +50,27 @@ services:
       POSTGRES_PORT: "5432"
       SESSION_TIMEOUT_MINUTES: ${SESSION_TIMEOUT_MINUTES:-30}
       MAX_LOGIN_ATTEMPTS: ${MAX_LOGIN_ATTEMPTS:-5}
+      # Consultation des configurations masquées (0.3.0) : désactivée par
+      # défaut. En mode « remote », le service web interroge le service
+      # interne config-reader et ne monte jamais le dépôt Git.
+      CONFIG_READER_MODE: ${CONFIG_READER_MODE:-disabled}
+      CONFIG_READER_URL: ${CONFIG_READER_URL:-http://config-reader:8091}
+      CONFIG_READER_TOKEN: ${CONFIG_READER_TOKEN:-}
+      CONFIG_READER_TIMEOUT: ${CONFIG_READER_TIMEOUT:-10}
+      CONFIG_SEARCH_MAX_RESULTS: ${CONFIG_SEARCH_MAX_RESULTS:-200}
+      CONFIG_SEARCH_TIMEOUT: ${CONFIG_SEARCH_TIMEOUT:-8}
+      AUDIT_TRUSTED_PROXY_COUNT: ${AUDIT_TRUSTED_PROXY_COUNT:-0}
       # Valeurs imposées : le mode démonstration est interdit en production.
       # Aucun jeton NetBox n'est transmis au service web.
       APP_ENV: production
       DEMO_MODE: "false"
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client,os; c=http.client.HTTPConnection('127.0.0.1',8090,timeout=4); c.request('GET','/health/ready/',headers={'Host':os.environ['DJANGO_ALLOWED_HOSTS'].split(',')[0]}); exit(c.getresponse().status!=200)"]
+      interval: 30s
+      timeout: 6s
+      start_period: 45s
+      retries: 3
 
     ports:
       - "127.0.0.1:${APP_PORT:-8090}:8090"
@@ -61,7 +81,9 @@ services:
 
     networks:
       - portal_network
+      - reader_network
 
+    cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
 
@@ -93,9 +115,12 @@ services:
       # Secrets réservés à ce service.
       NETBOX_URL: ${NETBOX_URL:-}
       NETBOX_TOKEN: ${NETBOX_TOKEN:-}
+      NETBOX_PAGE_SIZE: ${NETBOX_PAGE_SIZE:-200}
       NETBOX_TIMEOUT: ${NETBOX_TIMEOUT:-30}
       NETBOX_VERIFY_SSL: ${NETBOX_VERIFY_SSL:-true}
       OXIDIZED_URL: ${OXIDIZED_URL:-}
+      OXIDIZED_VERIFY_SSL: ${OXIDIZED_VERIFY_SSL:-true}
+      GIT_COMMAND_TIMEOUT: ${GIT_COMMAND_TIMEOUT:-120}
       OXIDIZED_TIMEOUT: ${OXIDIZED_TIMEOUT:-30}
       OXIDIZED_GIT_PATH: /data/oxidized/configs.git
       OXIDIZED_GIT_REF: ${OXIDIZED_GIT_REF:-HEAD}
@@ -106,7 +131,12 @@ services:
 
     volumes:
       # Dépôt Git Oxidized monté exclusivement en lecture seule.
-      - ${OXIDIZED_GIT_HOST_PATH:-/home/oxidized/oxidized/config/configs.git}:/data/oxidized/configs.git:ro
+      - type: bind
+        source: ${OXIDIZED_GIT_HOST_PATH:-/home/oxidized/oxidized/config/configs.git}
+        target: /data/oxidized/configs.git
+        read_only: true
+        bind:
+          create_host_path: false
 
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -122,6 +152,54 @@ services:
     tmpfs:
       - /tmp
 
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  # Service interne de lecture des configurations (0.3.0).
+  # PRÉPARÉ MAIS NON ACTIVÉ : profil "reader", jamais démarré par
+  # "docker compose up -d" ni par scripts/deploy.sh.
+  # - seul ce service monte le dépôt Git Oxidized, en lecture seule ;
+  # - il ne reçoit ni base de données ni secret de connecteur ;
+  # - il ne publie aucun port : accessible uniquement par le service web ;
+  # - il ne renvoie que du contenu masqué (secrets remplacés).
+  # Activation (après validation) : voir docs/deployment.md.
+  config-reader:
+    image: config-portal-web:local
+    container_name: config-portal-reader
+    profiles: ["reader"]
+    restart: unless-stopped
+    command: ["gunicorn", "--bind", "0.0.0.0:8091", "--workers", "2", "--timeout", "30",
+              "configurations.reader_service:application"]
+
+    environment:
+      CONFIG_READER_GIT_PATH: /data/oxidized/configs.git
+      CONFIG_READER_TOKEN: ${CONFIG_READER_TOKEN:-}
+      CONFIG_READER_TIMEOUT: ${CONFIG_READER_TIMEOUT:-10}
+
+    volumes:
+      - type: bind
+        source: ${OXIDIZED_GIT_HOST_PATH:-/home/oxidized/oxidized/config/configs.git}
+        target: /data/oxidized/configs.git
+        read_only: true
+        bind:
+          create_host_path: false
+
+    networks:
+      - reader_network
+
+    mem_limit: 512m
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/ready',timeout=4)"]
+      interval: 30s
+      timeout: 6s
+
+    read_only: true
+    tmpfs:
+      - /tmp
+
+    cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
 
@@ -129,5 +207,7 @@ volumes:
   portal_postgres_data:
 
 networks:
+  reader_network:
+    internal: true
   portal_network:
     driver: bridge

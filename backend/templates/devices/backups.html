@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Sauvegardes{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Sauvegardes" subtitle="Dernier résultat de collecte de chaque source Oxidized. Les équipements non supervisés ne sont pas comptés comme des échecs." %}
+<div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+    <a class="kpi" href="{% querystring statut="success" page=None %}"><span class="kpi-label">{% icon "circle-check" "text-success" %}Réussies</span><span class="kpi-value">{{ counts.success|default:0|nb }}</span><span class="kpi-sub">dernière collecte réussie</span></a>
+    <a class="kpi" href="{% querystring statut="failure" page=None %}"><span class="kpi-label">{% icon "circle-x" "text-danger" %}En échec</span><span class="kpi-value {% if counts.failure %}!text-danger{% endif %}">{{ counts.failure|default:0|nb }}</span><span class="kpi-sub">dernière collecte en échec</span></a>
+    <a class="kpi" href="{% querystring statut="waiting" page=None %}"><span class="kpi-label">{% icon "clock" "text-warning" %}En attente / inconnus</span><span class="kpi-value">{{ waiting|nb }}</span><span class="kpi-sub">aucun résultat exploitable</span></a>
+    <a class="kpi" href="{% url 'devices:list' %}{% querystring jamais_sauvegarde="1" statut=None page=None %}"><span class="kpi-label">{% icon "hard-drive" "text-danger" %}Jamais sauvegardés</span><span class="kpi-value">{{ never_saved|nb }}</span><span class="kpi-sub">équipements supervisés</span></a>
+    <a class="kpi" href="{% url 'devices:list' %}{% querystring supervision="non" statut=None page=None %}"><span class="kpi-label">{% icon "eye-off" %}Non supervisés</span><span class="kpi-value">{{ unmonitored|nb }}</span><span class="kpi-sub">équipements NetBox hors Oxidized</span></a>
+</div>
+<form method="get" class="card mb-4 flex flex-wrap items-end gap-3 p-4">
+    {% for key, value in request.GET.items %}{% if key == "region" or key == "site" or key == "constructeur" or key == "equipement" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+    <div><label class="label" for="f-q">Recherche</label><input id="f-q" name="q" class="input w-64" type="search" placeholder="Nom ou IP de collecte" value="{{ request.GET.q|default:'' }}"></div>
+    <div><label class="label" for="f-s">Résultat</label><select id="f-s" name="statut" class="select"><option value="">Tous</option><option value="waiting" {% if request.GET.statut == "waiting" %}selected{% endif %}>En attente ou inconnus</option>{% for v, l in statuses %}<option value="{{ v }}" {% if request.GET.statut == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <button class="btn-primary" type="submit">{% icon "filter" %}Filtrer</button><a class="btn-ghost" href="{% url 'devices:backups' %}">Réinitialiser</a>
+</form>
+<div class="card overflow-hidden">
+    {% if page_obj.object_list %}
+    <div class="table-wrap"><table class="table">
+        <thead><tr>{% sort_th "nom" "Source Oxidized" %}<th scope="col">Équipement</th><th scope="col">Site</th>{% sort_th "ip" "IP de collecte" %}{% sort_th "modele" "Modèle" %}{% sort_th "statut" "Résultat" %}{% sort_th "tentative" "Dernière tentative" %}{% sort_th "reussite" "Dernière réussite" %}{% sort_th "duree" "Durée" "num" %}</tr></thead>
+        <tbody>{% for n in page_obj %}
+        <tr>
+            <td class="font-medium">{{ n.full_name }}</td>
+            <td>{% if n.match.device %}<a class="text-primary hover:underline" href="{% url 'devices:detail' n.match.device.pk %}">{{ n.match.device }}</a>{% else %}<span class="badge-warning">{{ n.match.get_status_display|default:"Non associé" }}</span>{% endif %}</td>
+            <td>{{ n.match.device.site|missing:"—" }}</td>
+            <td class="mono">{{ n.ip|missing:"—" }}</td>
+            <td>{{ n.model|missing:"—" }}</td>
+            <td>{% badge "collection" n.collection_status %} <span class="mono text-xs text-ink-muted">{{ n.last_attempt_status }}</span></td>
+            <td class="whitespace-nowrap">{{ n.last_attempt_at|dt }}</td>
+            <td class="whitespace-nowrap">{% if n.last_success_at %}<span class="{% if n.collection_status == 'failure' and n.last_success_at < stale_limit %}text-danger{% elif n.collection_status == 'failure' %}text-warning{% endif %}">{{ n.last_success_at|ago }}</span>{% else %}<span class="font-medium text-danger">Jamais</span>{% endif %}</td>
+            <td class="num">{{ n.last_duration|duration }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% include "components/pagination.html" with noun="sources" %}
+    {% else %}{% include "components/empty.html" with icon="hard-drive" title="Aucune source de collecte" text="Aucune source Oxidized ne correspond aux filtres." %}{% endif %}
+</div>
+{% endblock %}

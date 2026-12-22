@@ -6,6 +6,7 @@ réelles. Idempotent : une seconde exécution ne crée aucun doublon.
 """
 
 import json
+from datetime import datetime, timezone
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
@@ -13,7 +14,7 @@ from django.core.management.base import BaseCommand, CommandError
 from core.environment import demo_refusal_reason
 from integrations.demo.connectors import build_demo_connectors, parse_anchor
 from integrations.demo.dataset import build_dataset
-from integrations.demo.gitbuilder import DemoRepositoryError, ensure_repository
+from integrations.demo.gitbuilder import DemoRepositoryError, ensure_repository, legacy_history, read_anchor
 from integrations.models import SyncRun
 from integrations.services.summary import database_summary
 from integrations.services.sync import SyncAlreadyRunning, SyncRefused, format_report, run_sync
@@ -25,7 +26,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument(
             "--anchor-date", default="",
-            help="Date de référence AAAA-MM-JJ des données (défaut : 2026-12-15).",
+            help="Date de référence AAAA-MM-JJ des données (défaut : ancrage existant ou heure actuelle).",
         )
         parser.add_argument(
             "--reset", action="store_true",
@@ -34,6 +35,10 @@ class Command(BaseCommand):
         parser.add_argument(
             "--no-sync", action="store_true",
             help="Créer uniquement le dépôt Git de démonstration.",
+        )
+        parser.add_argument(
+            "--no-activity", action="store_true",
+            help="Ne pas créer l'activité fictive (intervenants, journaux d'accès, justifications).",
         )
 
     def handle(self, *args, **options):
@@ -46,12 +51,24 @@ class Command(BaseCommand):
                 "mode démonstration refusé."
             )
 
+        if options["reset"]:
+            if settings.APP_ENV != "development":
+                raise CommandError("Renouvellement réservé au développement local.")
+            try:
+                answer = input("Remplacer le dépôt fictif local ? Tapez RENOUVELER : ")
+            except EOFError:
+                answer = ""
+            if answer != "RENOUVELER":
+                raise CommandError("Renouvellement annulé.")
+        saved = "" if options["reset"] else read_anchor(settings.DEMO_GIT_PATH)
         try:
-            anchor = parse_anchor(options["anchor_date"])
+            reference = options["anchor_date"] or saved
+            anchor = parse_anchor(reference) if reference else datetime.now(timezone.utc).replace(second=0, microsecond=0)
         except ValueError:
             raise CommandError("--anchor-date doit être au format AAAA-MM-JJ.") from None
 
-        dataset = build_dataset(anchor)
+        legacy = not options["reset"] and legacy_history(settings.DEMO_GIT_PATH)
+        dataset = build_dataset(anchor, legacy=legacy)
         try:
             head, action = ensure_repository(
                 settings.DEMO_GIT_PATH, dataset.commits, reset=options["reset"],
@@ -77,3 +94,10 @@ class Command(BaseCommand):
         self.stdout.write(json.dumps(database_summary(), ensure_ascii=False, indent=2))
         if report.status != SyncRun.Status.SUCCESS:
             raise CommandError("La synchronisation de démonstration est incomplète.")
+
+        if not options["no_activity"]:
+            from integrations.demo.activity import seed_activity
+
+            activity = seed_activity()
+            self.stdout.write("Activité fictive (journaux d'accès, attributions, justifications) :")
+            self.stdout.write(json.dumps(activity, ensure_ascii=False, indent=2))

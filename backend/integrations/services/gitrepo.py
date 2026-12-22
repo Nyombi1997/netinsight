@@ -16,14 +16,13 @@ import re
 import subprocess
 from dataclasses import dataclass
 
-from core.security import sanitize_error
+from configurations.gitreader import is_valid_path
 from core.timeutils import from_timestamp
 
 from .common import SourceNotConfigured, SourceUnavailable
 
 HASH_RE = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 NUMSTAT_RE = re.compile(r"^(\d+|-)\t(\d+|-)\t(.*)$", re.S)
-MAX_PATH_LENGTH = 500
 
 
 @dataclass(frozen=True)
@@ -44,20 +43,6 @@ class FileChange:
     invalid: bool = False  # chemin rejeté
 
 
-def is_valid_path(path):
-    """Chemin relatif sûr : pas d'absolu, de '..', de .git ni de caractère de contrôle."""
-    if not path or len(path) > MAX_PATH_LENGTH:
-        return False
-    if path.startswith("/") or "\\" in path:
-        return False
-    if any(ord(char) < 32 or ord(char) == 127 for char in path):
-        return False
-    parts = path.split("/")
-    if any(part in ("", ".", "..") for part in parts):
-        return False
-    return parts[0].lower() != ".git"
-
-
 def _decode(raw):
     try:
         return raw.decode("utf-8")
@@ -66,6 +51,12 @@ def _decode(raw):
 
 
 class GitRepository:
+    @staticmethod
+    def _validate_ref(ref):
+        if (not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}", ref)
+                or ".." in ref or "//" in ref or ref.endswith(("/", ".", ".lock"))):
+            raise SourceNotConfigured("Référence Git invalide (OXIDIZED_GIT_REF).")
+
     def __init__(self, path, ref="HEAD", timeout=120):
         if not path:
             raise SourceNotConfigured("Dépôt Git non configuré (OXIDIZED_GIT_PATH vide).")
@@ -74,8 +65,7 @@ class GitRepository:
             raise SourceUnavailable("Dépôt Git introuvable au chemin configuré.")
         git_dir = os.path.join(path, ".git")
         self.git_dir = git_dir if os.path.isdir(git_dir) else path
-        if not re.fullmatch(r"[A-Za-z0-9._/^~{}-]{1,200}", ref) or ref.startswith("-"):
-            raise SourceNotConfigured("Référence Git invalide (OXIDIZED_GIT_REF).")
+        self._validate_ref(ref)
         self.ref = ref
         self.timeout = timeout
 
@@ -91,6 +81,8 @@ class GitRepository:
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_OPTIONAL_LOCKS": "0",
             "GIT_TERMINAL_PROMPT": "0",
+            "GIT_ALLOW_PROTOCOL": "",
+            "GIT_NO_LAZY_FETCH": "1",
             "GIT_NO_REPLACE_OBJECTS": "1",
         }
 
@@ -114,8 +106,7 @@ class GitRepository:
         except OSError as exc:
             raise SourceUnavailable(f"Git : exécution impossible ({exc.__class__.__name__}).") from None
         if check and result.returncode != 0:
-            detail = sanitize_error(_decode(result.stderr[:300]) or "", max_length=200)
-            raise SourceUnavailable(f"Git : « git {args[0]} » a échoué (code {result.returncode}). {detail}")
+            raise SourceUnavailable(f"Git : « git {args[0]} » a échoué (code {result.returncode}).")
         return result
 
     def validate(self):
@@ -125,13 +116,14 @@ class GitRepository:
 
     def resolve(self, ref=None):
         """Hash du commit désigné, ou None si la référence n'existe pas."""
+        self._validate_ref(ref or self.ref)
         result = self.run("rev-parse", "--verify", "--quiet", "--end-of-options",
                           f"{ref or self.ref}^{{commit}}", check=False)
         value = (_decode(result.stdout) or "").strip()
-        return value if result.returncode == 0 and HASH_RE.match(value) else None
+        return value if result.returncode == 0 and HASH_RE.fullmatch(value) else None
 
     def commit_exists(self, commit_hash):
-        if not HASH_RE.match(commit_hash or ""):
+        if not HASH_RE.fullmatch(commit_hash or ""):
             return False
         return self.run("cat-file", "-e", f"{commit_hash}^{{commit}}", check=False).returncode == 0
 
@@ -151,7 +143,7 @@ class GitRepository:
         commits = []
         for line in (_decode(output) or "").splitlines():
             fields = line.split("\x1f")
-            if len(fields) != 3 or not HASH_RE.match(fields[0]):
+            if len(fields) != 3 or not HASH_RE.fullmatch(fields[0]):
                 continue
             committed_at = from_timestamp(fields[2])
             if committed_at is None:

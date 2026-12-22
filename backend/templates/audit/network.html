@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Connexions réseau{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Connexions réseau" subtitle="Sessions et commandes observées sur les équipements. Une connexion seule ne confirme pas l’auteur d’un changement." %}
+{% if not logging_sources %}
+<div class="alert-info mb-4">{% icon "unplug" %}Source de journalisation non configurée</div>
+{% endif %}
+<form method="get" class="card mb-4 flex flex-wrap items-end gap-3 p-4">
+    {% include "components/period_filter.html" %}
+    {% include "components/device_filter.html" %}
+    <div><label class="label" for="agent">Intervenant</label><select name="agent" id="agent" class="select"><option value="">Tous</option>
+    {% for a in agents %}<option value="{{ a.pk }}" {% if request.GET.agent == a.pk|stringformat:"s" %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="region">Région</label><select name="region" id="region" class="select"><option value="">Toutes</option>
+    {% for r in regions %}<option value="{{ r.pk }}" {% if request.GET.region == r.pk|stringformat:"s" %}selected{% endif %}>{{ r.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="site">Site</label><select name="site" id="site" class="select"><option value="">Tous</option>
+    {% for s in sites %}<option value="{{ s.pk }}" {% if request.GET.site == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="source">Source</label><select name="source" id="source" class="select"><option value="">Toutes</option>
+    {% for k, label in sources %}<option value="{{ k }}" {% if request.GET.source == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="event">Événement</label><select name="evenement" id="event" class="select"><option value="">Tous</option>
+    {% for k, label in kinds %}<option value="{{ k }}" {% if request.GET.evenement == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <button class="btn-primary">{% icon "filter" %}Filtrer</button><a href="{{ request.path }}" class="btn-ghost">Réinitialiser</a>
+    {% if period.error %}<p class="text-danger">{{ period.error }}</p>{% endif %}
+</form>
+<div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {% for k, label in kinds %}
+    <a class="kpi" href="{% qs evenement=k %}"><span class="kpi-label">{% badge "access" k %}</span><strong class="kpi-value">{{ counts|get_item:k|nb }}</strong></a>
+    {% endfor %}
+</div>
+<section class="card overflow-hidden">
+    <div class="card-header"><h2 class="card-title">Événements réseau</h2><span class="card-subtitle">{{ period.label }} · Africa/Kinshasa</span></div>
+    {% if page_obj %}
+    <div class="table-wrap"><table class="table">
+        <thead><tr>{% sort_th "date" "Date et heure" %}{% sort_th "equipement" "Équipement" %}{% sort_th "site" "Site" %}{% sort_th "type" "Événement" %}<th>Intervenant</th>{% sort_th "compte" "Compte réseau" %}<th>IP source</th>{% sort_th "source" "Source" %}</tr></thead>
+        <tbody>{% for e in page_obj %}<tr>
+            <td class="whitespace-nowrap">{{ e.occurred_at|dt:"s" }}</td>
+            <td><a class="text-primary" href="{% url 'devices:tab' e.device_id 'connexions' %}">{{ e.device }}</a></td>
+            <td>{{ e.device.site|missing }}</td><td>{% badge "access" e.kind %}</td>
+            <td>{% if e.account.operator %}<a class="text-primary" href="{% url 'audit:operator_detail' e.account.operator.pk %}{% querystring page=None %}">{{ e.account.operator }}</a>{% else %}Non identifié{% endif %}</td>
+            <td class="mono">{{ e.account_name|missing }}</td><td class="mono">{{ e.source_address|missing }}</td><td>{{ e.source.name }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% include "components/pagination.html" with noun="événements" %}
+    {% else %}{% include "components/empty.html" with icon="network" title="Aucun événement réseau pour ces filtres" %}{% endif %}
+</section>
+{% endblock %}

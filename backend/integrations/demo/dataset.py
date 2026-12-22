@@ -33,6 +33,13 @@ DEMO_TOKEN = "demo-token-not-a-secret"
 VARS_CANARY = "DEMO-VARS-CANARY-ne-jamais-stocker"
 
 TOTAL_COMMITS = 290
+# Générateur secondaire : enrichit les contenus (clients, débits, états
+# d'interface, syntaxes de secrets) sans modifier la séquence du générateur
+# principal, donc sans changer la volumétrie ni les scénarios ci-dessus.
+EXTRA_SEED = DEMO_SEED + 7
+DEMO_CLIENTS = ["CLIENT-ALPHA-MINES", "CLIENT-BETA-BANQUE", "CLIENT-GAMMA-HOPITAL", "CLIENT-DELTA-ONG",
+                "CLIENT-EPSILON-TELECOM", "CLIENT-ZETA-ENERGIE", "CLIENT-ETA-UNIVERSITE", "CLIENT-THETA-PORT"]
+BANDWIDTHS = [10000, 20000, 50000, 100000, 200000, 500000, 1000000]
 
 REGIONS = [
     (1, "ATL", "Région Atlas"),
@@ -155,13 +162,21 @@ def _build_netbox(rng, anchor):
     return sites, devices
 
 
-def _initial_config(rng, hostname, ip):
+def _client(extra):
+    name = extra.choice(DEMO_CLIENTS)
+    return f"{name} REF-C{extra.randint(10000, 99999)}"
+
+
+def _initial_config(rng, hostname, ip, extra=None):
+    extra = extra or random.Random(EXTRA_SEED)
     lines = [
         "! Configuration de démonstration : contenu entièrement synthétique",
         f"hostname {hostname}",
         "!",
+        "enable secret 5 $1$DEMO$NotARealHashDemoOnly0",
         "snmp-server community DEMO-NOT-A-SECRET ro",
         "username demo privilege 15 secret 0 DEMO-NOT-A-SECRET",
+        "tacacs-server host 192.0.2.49 key 7 DEMO-NOT-A-SECRET",
         "!",
         "interface Loopback0",
         f" ip address {ip} 255.255.255.255",
@@ -171,6 +186,15 @@ def _initial_config(rng, hostname, ip):
             f"interface GigabitEthernet0/{port}",
             f" description LIEN-DEMO-{rng.randint(100, 999)}",
             f" ip address 198.51.100.{rng.randint(1, 254)} 255.255.255.252",
+            f" bandwidth {extra.choice(BANDWIDTHS)}",
+        ]
+    for sub in range(extra.randint(1, 3)):
+        vlan = extra.randint(100, 399)
+        lines += [
+            f"interface GigabitEthernet0/9.{vlan}",
+            f" description {_client(extra)}",
+            f" encapsulation dot1Q {vlan}",
+            f" bandwidth {extra.choice(BANDWIDTHS)}",
         ]
     for vlan in sorted(rng.sample(range(10, 400), rng.randint(2, 5))):
         lines += [f"vlan {vlan}", f" name VLAN-DEMO-{vlan}"]
@@ -215,13 +239,52 @@ def _mutate(rng, lines):
     lines.insert(position, f" permit ip 203.0.113.{rng.randint(1, 254)} 0.0.0.0 any")
 
 
-def _build_history(rng, anchor, files, removable, orphans, renames):
+def _mutate_extra(extra, lines):
+    """Changements typiques d'exploitation : débit, état d'interface, client, VLAN."""
+    interfaces = [i for i, line in enumerate(lines) if line.startswith("interface GigabitEthernet")]
+    operation = extra.randrange(5)
+    if operation == 0:  # modification de débit
+        candidates = [i for i, line in enumerate(lines) if line.startswith(" bandwidth ")]
+        if candidates:
+            lines[extra.choice(candidates)] = f" bandwidth {extra.choice(BANDWIDTHS)}"
+            return
+    if operation == 1 and interfaces:  # mise hors service / remise en service
+        start = extra.choice(interfaces)
+        end = start + 1
+        while end < len(lines) and lines[end].startswith(" "):
+            end += 1
+        block = lines[start + 1:end]
+        if " shutdown" in block:
+            del lines[start + 1 + block.index(" shutdown")]
+        else:
+            lines.insert(end, " shutdown")
+        return
+    if operation == 2:  # nouveau service client (sous-interface)
+        vlan = extra.randint(400, 3999)
+        position = interfaces[-1] + 1 if interfaces else 1
+        while position < len(lines) and lines[position].startswith(" "):
+            position += 1
+        lines[position:position] = [f"interface GigabitEthernet0/9.{vlan}", f" description {_client(extra)}",
+                                    f" encapsulation dot1Q {vlan}", f" bandwidth {extra.choice(BANDWIDTHS)}"]
+        return
+    if operation == 3:  # changement de description
+        candidates = [i for i, line in enumerate(lines) if line.startswith(" description ")]
+        if candidates:
+            lines[extra.choice(candidates)] = f" description {_client(extra)}"
+            return
+    candidates = [i for i, line in enumerate(lines) if line.startswith(" name VLAN-DEMO-")]
+    if candidates:  # renommage de VLAN
+        lines[extra.choice(candidates)] = f" name VLAN-DEMO-{extra.choice(['DATA', 'VOIX', 'GESTION', 'CLIENT'])}"
+
+
+def _build_history(rng, anchor, files, removable, orphans, renames, legacy):
     """Plan des 290 commits.
 
     files : {chemin initial: (nom d'hôte, ip)} ; renames : [(ancien, nouveau)].
     """
     start = anchor - timedelta(days=180)
-    contents = {path: _initial_config(rng, host, ip) for path, (host, ip) in files.items()}
+    extra = random.Random(EXTRA_SEED)
+    contents = {path: _initial_config(rng, host, ip, extra) for path, (host, ip) in files.items()}
     order = sorted(contents)
     rng.shuffle(order)
     commits = []
@@ -249,6 +312,8 @@ def _build_history(rng, anchor, files, removable, orphans, renames):
     for slot in range(events):
         moment = start + timedelta(days=21) + spacing * slot + timedelta(
             minutes=rng.randint(0, int(spacing.total_seconds() / 120)))
+        if slot == events - 1 and not legacy:
+            moment = anchor - timedelta(hours=9)
         if slot in rename_slots:
             old, new = rename_slots[slot]
             present.discard(old)
@@ -268,6 +333,8 @@ def _build_history(rng, anchor, files, removable, orphans, renames):
         for path in rng.sample(allowed, count):
             for _ in range(rng.randint(1, 3)):
                 _mutate(rng, contents[path])
+            if extra.random() < 0.6:
+                _mutate_extra(extra, contents[path])
             operations.append(("M", path, "\n".join(contents[path]) + "\n"))
         names = ", ".join(op[1] for op in operations)
         add_commit(moment, f"update {names}", operations)
@@ -276,7 +343,7 @@ def _build_history(rng, anchor, files, removable, orphans, renames):
     return commits, sorted(present)
 
 
-def build_dataset(anchor=DEFAULT_ANCHOR):
+def build_dataset(anchor=DEFAULT_ANCHOR, *, legacy=False):
     rng = random.Random(DEMO_SEED)
     sites, devices = _build_netbox(rng, anchor)
 
@@ -347,7 +414,7 @@ def build_dataset(anchor=DEFAULT_ANCHOR):
             "mtime": "unknown", "status": status, "time": _oxidized_time(ended),
         })
 
-    commits, final_files = _build_history(rng, anchor, files, removable, orphans, renames)
+    commits, final_files = _build_history(rng, anchor, files, removable, orphans, renames, legacy)
 
     for device in devices:
         device.pop("_role_key")
