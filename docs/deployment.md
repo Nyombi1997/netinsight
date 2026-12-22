@@ -5,13 +5,30 @@ Destination : `oxidized@10.169.153.250:/home/oxidized/config-portal`
 Le déploiement est effectué **uniquement sur demande explicite**, avec
 `scripts/deploy.sh`, après des tests locaux réussis.
 
-## Préparation 0.3.2
+## Incident v0.3.2 et reprise avec le correctif 0.3.2.1
 
-Aucun déploiement effectué pour cette version. Suivre la
-[liste de contrôle](production-checklist.md) avant toute opération.
-La simulation isolée a utilisé `scripts/lib/release.sh` dans des projets
-Docker temporaires. Ne jamais lancer `deploy.sh` pour une répétition
-hors ligne, son mode `--dry-run` interroge la VM.
+Le premier essai a transféré les objets Git et créé une sauvegarde.
+D’après les constats sur la VM, HEAD est resté à `aee6204` (v0.1.0),
+sans fusion ni marqueur. Les anciennes sondes répondent 404.
+La lecture de stdin par une commande enfant de `bash -s` reproduit
+localement cet arrêt avec code zéro. L’identité du lecteur sur la VM
+reste à confirmer. Chaque exécution SSH reçoit désormais un groupe Bash
+entièrement lu avant exécution, avec entrée standard sur `/dev/null`.
+Seuls `pg_restore` et le contrôle Python reçoivent explicitement leur
+archive ou leur heredoc. La bibliothèque de déploiement est celle du
+poste local validé, y compris lors du passage depuis une ancienne version.
+
+Pour une répétition hors ligne, lancer `python3 scripts/tests/deploy.py`.
+Cette suite remplace SSH, Git, Docker et curl dans un répertoire temporaire.
+Elle simule le retour au code et à l’image antérieurs sur schéma compatible.
+Une restauration PostgreSQL réelle sur base fictive reste à répéter.
+Le mode `--dry-run` du script de production contacte la VM.
+
+Avant toute intervention, suivre la [liste de contrôle](production-checklist.md).
+Conserver l’ancien point et les tags. Ne jamais créer le marqueur à la main.
+Si l’inspection confirme encore `aee6204`, suivre la procédure **normale**
+ci-dessous, sans `--resume`. Le script créera un autre point avant la fusion.
+Aucune restauration de base n’est indiquée par les seuls constats rapportés.
 
 Le script exige les ressources compilées et le verrou Python dans
 la révision cible. Si sync ou config-reader tourne, la mise à jour
@@ -33,90 +50,90 @@ La création ou modification de réseaux exige une validation préalable.
 
 ## Procédure recommandée
 
+Après autorisation séparée du commit et du tag, utiliser la révision
+corrigée, propre, avec HEAD local égal au tag validé. Les commandes
+suivantes supposent que le tag proposé `v0.3.2.1` existe. Rester sur
+le script corrigé pendant toute la procédure.
+
 ```bash
-# 1. Tests locaux
+python3 scripts/tests/deploy.py
 ./scripts/test.sh
-
-# 2. Commit puis tag de la version validée
-git commit ...
-git tag -a v0.3.2 -m "Config Portal v0.3.2"
-
-# 3. Simulation : inspection de la VM et plan, sans modification
-./scripts/deploy.sh --dry-run --ref v0.3.2
-
-# 4. Déploiement (demande la saisie de DEPLOYER)
-git switch --detach v0.3.2   # ou rester sur main si HEAD = v0.3.2
-./scripts/deploy.sh --ref v0.3.2
+# Après autorisation de consulter la VM
+./scripts/deploy.sh --dry-run --ref v0.3.2.1
+git diff aee6204 v0.3.2.1 -- docker-compose.yml
+# Seulement après accord de déploiement et validation des réseaux et de Compose
+./scripts/deploy.sh --ref v0.3.2.1 --allow-compose-change
 ```
 
-Options : `--dry-run`, `--ref REF`, `--skip-tests`,
-`--allow-compose-change`, `--yes`, `--help`.
+Remplacer `aee6204` par le SHA observé si la situation a changé.
+Le script signale le changement Compose sans en journaliser le contenu.
+Saisir `DEPLOYER` après examen du plan. Réserver `--yes` aux interventions
+déjà approuvées et `--skip-tests` à une révision déjà validée localement.
 
-## Ce que fait le script
+## Déploiement partiel avec HEAD déjà à la cible
 
-### 1. Contrôles locaux
-- Révision à déployer résolue (tag, commit ou branche ; défaut `HEAD`).
-- Modifications locales non commitées signalées ; déploiement refusé
-  tant qu'elles existent (simple avertissement en `--dry-run`).
-  Seuls les commits sont déployés.
-- Refus si la révision contient un fichier `.env` versionné.
-- Exécution de `./scripts/test.sh` (sauf `--skip-tests` ou
-  `--dry-run`) ; la révision doit alors être `HEAD`.
+Le lancement ordinaire vérifie le dernier point horodaté et l’état réel.
+Un point incomplet, une ancienne version sans preuve d’image ou un
+contrôle en échec entraîne une sortie non nulle. Un simple transfert
+dans `refs/deploy/incoming` ne déplace pas HEAD.
 
-### 2. Inspection de la destination (lecture seule)
-Une connexion SSH vérifie : utilisateur, répertoire, racine du dépôt
-Git, branche active (`main`), absence de modification non enregistrée
-(fichiers modifiés ou non suivis), présence de `.env` et absence de
-versionnement de `.env`, projet Compose `config-portal`, Docker
-disponible, `config-portal-db` sain, `curl` présent, 1 Go libre,
-absence de verrou de déploiement.
+Examiner le dernier journal, `previous_commit`, `target_commit`, le tag
+image dans `previous_image`, l’ID construit dans `built_image` et
+`migrate_plan.txt`. Un plan ne prouve pas l’application des migrations.
+Vérifier le schéma effectif, les migrations partiellement exécutées,
+la compatibilité de l’image active et les changements Compose depuis
+le dernier état stable. Si le web est arrêté ou son image absente,
+suspendre la reprise et suivre la procédure de récupération approuvée.
 
-Le déploiement est refusé si la révision distante n'est pas un ancêtre
-de la révision à déployer (mise à jour non linéaire ou commits faits
-directement sur la VM).
+Après correction de la cause et validation explicite, uniquement si
+HEAD correspond à la cible, utiliser les deux commandes suivantes
+avec les mêmes autorisations que pour un déploiement normal.
 
-### 3. Plan
-Commits, fichiers modifiés, nécessité de reconstruire l'image,
-fichiers de migration modifiés. Une modification de
-`docker-compose.yml` est affichée et exige `--allow-compose-change`.
-En `--dry-run`, le script s'arrête ici.
+```bash
+./scripts/deploy.sh --dry-run --resume --ref v0.3.2.1
+./scripts/deploy.sh --resume --ref v0.3.2.1
+```
 
-### 4. Confirmation
-Saisie de `DEPLOYER` (ou `--yes` en non interactif).
+La reprise crée un nouveau point et rejoue construction, contrôles,
+migrations, démarrage et validation. Son tag Git peut déjà désigner le
+nouveau code alors que l’image active est ancienne. Conserver le point
+antérieur à la première fusion pour retrouver un ensemble cohérent.
 
-### 5. Transfert
-`git push` vers la référence technique `refs/deploy/incoming` de la VM :
-**la branche active distante n'est jamais poussée**, le répertoire de
-travail n'est pas modifié à ce stade.
+## Les dix étapes
 
-### 6. Exécution sur la VM (script unique, sous verrou)
-1. Revérification de l'état (aucun changement depuis l'inspection).
-2. **Point de restauration** dans
-   `/home/oxidized/config-portal-backups/<horodatage UTC>/` (droits 700) :
-   - `previous_commit`, `target_commit` ;
-   - tag Git `predeploy-<horodatage>` sur l'ancienne révision ;
-   - copie `env.backup` du `.env` (600, reste sur la VM) ;
-   - image `config-portal-web:predeploy-<horodatage>` ;
-   - **sauvegarde de la base du portail** `config_portal.dump`
-     (`pg_dump -Fc`, validée par `pg_restore --list`).
-3. `git merge --ff-only` : seuls les fichiers versionnés changent.
-   `.env`, volumes PostgreSQL, fichiers ignorés et `.git` sont préservés.
-   Aucun `rsync`, aucun `--delete` : un fichier n'est supprimé que si
-   sa suppression a été commitée.
-4. Validation silencieuse de Compose avec les profils sync et reader.
-5. Reconstruction en cas de modification du backend, de Docker, du
-   frontend, de Compose ou de `.dockerignore`.
-6. `check --deploy`, recherche des migrations manquantes, collecte des
-   fichiers statiques, `migrate --plan` enregistré, `migrate --noinput`,
-   `migrate --check` puis refus des données marquées comme fictives.
-   Examiner les migrations sur une répétition avant l’autorisation.
-7. Démarrage du seul web avec `--no-deps --wait` et délai de 120 s.
-8. Vérification des deux sondes, de la connexion et de la redirection
-   anonyme, puis vérification HTTP par le port local.
-9. Suppression de `refs/deploy/incoming` et du verrou.
+1. Contrôler le dépôt local, les ressources, les tests et l’absence de
+   secrets versionnés. Inspecter utilisateur, branche, propreté, espace,
+   verrou, Compose, PostgreSQL et `.env` distant ignoré. Vérifier l’avance
+   rapide. La simulation s’arrête avant confirmation et transfert.
+   Après accord, transférer uniquement vers `refs/deploy/incoming`.
+2. Sous verrou, revérifier la destination et les services optionnels.
+   Créer `/home/oxidized/config-portal-backups/<TS>` en UTC (700).
+   Vérifier le tag Git `predeploy-<TS>`, la copie conforme `env.backup`,
+   les fichiers de suivi et l’archive (600). Taguer par ID l’image du
+   conteneur actif et vérifier ce tag Docker. Le tag conserve l’image
+   sur le même hôte. Contrôler le dump non vide avec `pg_restore --list`
+   puis lire toute l’archive avec `pg_restore --file=/dev/null`.
+3. Fusionner avec `git merge --ff-only`, vérifier HEAD et valider Compose
+   avec `--quiet`, profils sync et reader inclus.
+4. Reconstruire web même en reprise et enregistrer son ID.
+5. Exécuter les contrôles Django et collecter les fichiers statiques.
+6. Enregistrer le plan, appliquer les migrations, vérifier leur état
+   et refuser les données fictives.
+7. Démarrer uniquement web avec `--no-deps --wait` (120 secondes).
+8. Tester les routes depuis web, les deux conteneurs et leurs sondes,
+   l’image active, PostgreSQL, les migrations et les réponses HTTP
+   publiées. Écrire `deployed_ok` avec le SHA complet et un saut de ligne.
+9. Dans un nouveau processus SSH, contrôler le marqueur exact du point
+   courant, HEAD, les états `running healthy` de web et db, l’image,
+   `pg_isready`, `migrate --check`, puis `/connexion/` (200), `/` (302),
+   `/health/live/` (200) et `/health/ready/` (200) sans suivre les redirections.
+10. Confirmer uniquement après réception de la réponse finale attendue
+    contenant le chemin et le SHA. En cas d’erreur, relever étape, code et
+    chemin prévu. Un point peut être incomplet ou absent. Une interruption
+    après écriture du marqueur impose une nouvelle vérification complète.
 
-Le script n'exécute jamais `docker system prune`, `docker compose down`,
-`rsync --delete`, ni aucune commande sur NetBox ou Oxidized.
+Aucun retour arrière automatique. Le script ne lance ni `docker compose down`,
+ni nettoyage de volumes ou d’images, ni commande sur NetBox ou Oxidized.
 
 ## Service de synchronisation (préparé, non activé)
 
@@ -138,7 +155,7 @@ Le script n'exécute jamais `docker system prune`, `docker compose down`,
   Oxidized port 8888).
 
 Ce déploiement modifie `docker-compose.yml` : `--allow-compose-change`
-est requis, après examen du différentiel affiché par le script.
+est requis, après examen local du différentiel.
 
 ### Activation (sur demande explicite uniquement)
 
@@ -262,21 +279,5 @@ nouveau tag, puis redéployer.
 
 Chaque déploiement conserve un dossier de sauvegarde, un tag Git et
 une image Docker. Ils ne sont jamais supprimés automatiquement.
-Nettoyage manuel et ciblé, après vérification :
-
-```bash
-docker image rm config-portal-web:predeploy-<TS>
-git tag -d predeploy-<TS>
-rm -r /home/oxidized/config-portal-backups/<TS>
-```
-
+Toute suppression manuelle exige une autorisation distincte.
 Ne jamais utiliser `docker system prune` ou `docker image prune -a`.
-
-## Validation historique du script avant la 0.3.2
-
-La version initiale du script a été testée sans connexion à la VM, dans une simulation
-locale (dépôt cloné à v0.1.0, `ssh`, `docker` et `curl` simulés) :
-plan `--dry-run`, refus sur modification distante, `.env` absent ou
-absence de confirmation, déploiement complet, relance sans changement,
-échec HTTP puis retour arrière. Le premier déploiement réel doit être
-précédé d'un `--dry-run` sur la VM.

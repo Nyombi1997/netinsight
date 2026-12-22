@@ -171,11 +171,13 @@ Le déploiement vers la VM se fait uniquement sur demande explicite,
 après des tests locaux réussis :
 
 ```bash
-./scripts/deploy.sh --dry-run        # inspection et plan, aucune modification
-./scripts/deploy.sh --ref v0.2.0     # déploiement d'un tag validé
+python3 scripts/tests/deploy.py    # simulations isolées sans réseau
+./scripts/deploy.sh --dry-run       # inspection de la VM et plan
+./scripts/deploy.sh                 # HEAD local validé, après accord
 ```
 
-Fonctionnement, sauvegardes et retour arrière :
+Le correctif 0.3.2.1 exige une vérification indépendante avant confirmation.
+Pour la reprise contrôlée avec `--resume`, les sauvegardes et le retour arrière, voir
 [docs/deployment.md](docs/deployment.md).
 
 ## Sécurité

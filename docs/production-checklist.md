@@ -11,6 +11,13 @@
 - [ ] Vérifier les hôtes autorisés, dont celui du tunnel. Conserver le port 8090 sur la boucle locale. Ne jamais afficher le rendu Compose.
 - [ ] Après demande explicite, simuler avec `./scripts/deploy.sh --dry-run`, examiner les écarts Compose et obtenir la validation réseau. Déployer exclusivement avec le même script après accord.
 
+## Reprise et confirmation 0.3.2.1
+
+- [ ] Exécuter `python3 scripts/tests/deploy.py` hors ligne. Conserver les points existants et vérifier le dernier état stable.
+- [ ] Si HEAD reste à `aee6204`, utiliser la procédure normale. Réserver `--resume` à HEAD déjà à la cible après examen du schéma, de l’image et de la [procédure de reprise](deployment.md).
+- [ ] Vérifier le nouveau point privé, les tags Git et Docker, la copie d’environnement, l’archive lisible et le plan de migration.
+- [ ] Exiger la confirmation 10/10 après vérification indépendante du marqueur, de HEAD, de l’image active, des deux sondes Docker, de PostgreSQL, des migrations et des quatre réponses HTTP.
+
 ## Avant exposition HTTPS
 
 - [ ] Installer le certificat sur le proxy habilité. Limiter les connexions directes et écraser les en-têtes transmis par le client.
