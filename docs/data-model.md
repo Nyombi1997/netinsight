@@ -201,3 +201,18 @@ absent ou invalide n’enregistre aucune ligne source. La décision, son
 origine et son niveau restent dans `ChangeAttribution`. Le compte normalisé
 utilise `NetworkAccount`. Le booléen `Operator.suggested` distingue les noms
 déduits des noms saisis. Aucun lien automatique vers les utilisateurs Django.
+
+## Capacités
+
+La migration capacities.0001_initial crée quatre tables indépendantes des sources.
+
+| Modèle | Fonction | Protection |
+| --- | --- | --- |
+| Rule | Préfixe exact, catégorie et contrôles facultatifs | Préfixe unique, pas de code ni de regex utilisateur |
+| Binding | Client et service sur une interface avec période de validité, rôle, référence, contrat, zone et vitesse | Clé étrangère protégée vers Device, index sur équipement et interface |
+| Scan | Marqueur de traitement, version du parseur, avertissement et date de traitement | Une ligne par ConfigVersion |
+| Point | Observation technique ou état d’un service, débit antérieur, débit retenu, variation, faits QoS sélectionnés | Unicité par scan et clé, index par clé et date décroissante, équipement et date |
+
+La clé logique utilise l’identifiant validé. La clé technique est locale à un équipement et une interface. Les informations de version Git, déclaration équipement, attribution et revue restent dans leurs modèles d’origine. L’heure d’import Git est distincte de celle du traitement. L’heure de détection Oxidized n’est pas renseignée faute de lien fiable par version. Les nouveaux points conservent le nom du site et de la région au moment de la première analyse. Le recalcul conserve ces observations. Les points antérieurs sans instantané utilisent la géographie actuelle, sans historique NetBox reconstitué.
+
+La reconstruction remplace uniquement les points calculés de chaque version dans une transaction. Elle préserve les associations et les règles. Les configurations ne sont pas enregistrées. Voir les [calculs](capacity-calculations.md).

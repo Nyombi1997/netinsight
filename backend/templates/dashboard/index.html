@@ -2,11 +2,11 @@
 {% block title %}Tableau de bord{% endblock %}
 {% block content %}
 <form method="get" class="mb-4 flex flex-wrap items-center gap-3" aria-label="Filtres du tableau de bord" data-dashboard-form>
-    <h1 class="mr-auto flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight lg:text-3xl 3xl:text-4xl">Tableau de bord
-        {% if demo_active %}<span class="rounded-lg bg-primary-100 px-3 py-1 text-sm font-semibold tracking-normal text-primary-600" title="Données réseau fictives">Démo<span class="sr-only"> · Démonstration</span></span>{% endif %}
+    <div class="mr-auto"><h1 class="flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight lg:text-3xl 3xl:text-4xl">Vue d’ensemble
+        {% if demo_active %}<span class="text-xs font-normal tracking-normal text-ink-muted" title="Données réseau fictives">Démo<span class="sr-only"> · Démonstration</span></span>{% endif %}
     </h1>
-    <div class="flex flex-wrap items-center gap-3" data-panel="state">{% include "dashboard/_state.html" %}</div>
-    <button type="button" class="btn-secondary btn-icon" data-dashboard-refresh data-url="{% url 'dashboard_data' %}" title="Actualiser les indicateurs" aria-label="Actualiser les indicateurs">{% icon "rotate-cw" %}</button>
+    <div class="flex flex-wrap items-center gap-3" data-panel="state">{% include "dashboard/_state.html" %}</div></div>
+    <button type="button" class="btn-ghost btn-icon" data-dashboard-refresh data-latest="{% url 'dashboard_latest' %}" data-url="{% url 'dashboard_data' %}" title="Actualiser les indicateurs" aria-label="Actualiser les indicateurs">{% icon "rotate-cw" %}</button>
     {% include "components/period_filter.html" %}
     <button type="button" class="btn-secondary" data-filters-toggle aria-controls="advanced" aria-expanded="{% if filters.active or period.key == 'perso' %}true{% else %}false{% endif %}">{% icon "sliders-horizontal" %}Filtres</button>
     <div id="advanced" class="card flex w-full flex-wrap items-end gap-3 p-4" {% if not filters.active and period.key != 'perso' %}hidden{% endif %}>
@@ -42,17 +42,12 @@
 </form>
 <div data-panel="summary">{% include "dashboard/_summary.html" %}</div>
 <div class="overview-plots">
-    {% if period.key == "24h" or period.key == "aujourdhui" %}
-    {% include "components/chart_card.html" with id="changes_per_day" title="Changements par heure" %}
-    {% elif period.key == "90j" %}
-    {% include "components/chart_card.html" with id="changes_per_day" title="Changements par tranche de 7 jours" %}
-    {% elif specs.changes_per_day.categoryLabel == "Mois" %}
-    {% include "components/chart_card.html" with id="changes_per_day" title="Changements par mois" %}
-    {% else %}
-    {% include "components/chart_card.html" with id="changes_per_day" title="Changements par jour" %}
-    {% endif %}
-    {% include "components/chart_card.html" with id="outcomes" title="Dernières collectes" %}
+    {% include "components/chart_card.html" with id="changes_per_day" title="Changements de configuration" %}
 </div>
+<div data-panel="tables">{% include "dashboard/_tables.html" %}</div>
+<details class="mt-6" data-analysis>
+    <summary class="card-title cursor-pointer py-4">Analyses complémentaires</summary>
+    {% include "components/chart_card.html" with id="outcomes" title="Dernières collectes" %}
 <div data-panel="collections">{% include "dashboard/_collections.html" %}</div>
 <div data-panel="secondary">{% include "dashboard/_secondary.html" %}</div>
 <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -82,7 +77,7 @@
     {% include "components/chart_card.html" with id="weekdays" title="Activité par jour de la semaine" subtitle=period.label %}
 </div>
 
-<div data-panel="tables">{% include "dashboard/_tables.html" %}</div>
+</details>
 {% for id, spec in specs.items %}{% with "spec-"|add:id as sid %}{{ spec|json_script:sid }}{% endwith %}{% endfor %}
 {% endblock %}
 {% block scripts %}

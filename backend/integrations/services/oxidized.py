@@ -93,6 +93,7 @@ class OxidizedClient:
             raise IncompleteData("Réponse Oxidized non JSON sur /nodes.json.") from None
         if not isinstance(data, list):
             raise IncompleteData("Format de réponse Oxidized inattendu (liste attendue).")
+        self.response_complete = all(isinstance(node, dict) for node in data)
         # Filtrage immédiat : `vars` et tout champ non prévu sont écartés.
         return [
             {key: node.get(key) for key in NODE_FIELDS}
@@ -256,9 +257,10 @@ def import_oxidized(client, anomalies, now):
             new_results += int(created)
 
     missing = [n for name, n in existing.items() if n.pk and n.is_present and name not in seen]
+    complete = bool(seen) and len(seen) == stats.analysed and getattr(client, "response_complete", True)
     marked_absent = 0
     if missing:
-        if removal_allowed(previously_present, len(missing), len(seen)):
+        if complete and removal_allowed(previously_present, len(missing), len(seen)):
             for node in missing:
                 node.is_present = False
                 node.missing_since = node.missing_since or now
@@ -269,12 +271,13 @@ def import_oxidized(client, anomalies, now):
             anomalies.add(
                 SyncAnomaly.Kind.MASS_REMOVAL_BLOCKED, "oxidized-nodes",
                 f"{len(missing)} nœuds absents de la réponse Oxidized n'ont pas été marqués "
-                "absents (disparition supérieure au seuil autorisé).",
+                "absents (collecte incomplète ou seuil dépassé).",
                 severity=SyncAnomaly.Severity.ERROR,
             )
 
     stats.details = {
         "noeuds_recus": len(raw_nodes),
+        "reponse_complete": complete,
         "nouvelles_collectes": new_results,
         "noeuds_marques_absents": marked_absent,
     }

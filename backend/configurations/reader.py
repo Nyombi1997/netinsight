@@ -41,9 +41,9 @@ def _local_path():
 
 
 class LocalReader:
-    def __init__(self):
+    def __init__(self, path=None):
         try:
-            self.git = GitBlobReader(_local_path(), timeout=settings.CONFIG_READER_TIMEOUT)
+            self.git = GitBlobReader(path or _local_path(), timeout=settings.CONFIG_READER_TIMEOUT)
         except ReaderError as exc:
             raise ReaderUnavailable(str(exc)) from None
 

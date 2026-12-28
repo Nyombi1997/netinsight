@@ -30,8 +30,8 @@
 #      sauvegarde pg_dump de la base du portail.
 #   5. git merge --ff-only : seuls les fichiers versionnés changent ;
 #      .env, volumes et fichiers ignorés sont préservés.
-#   6. Reconstruction du seul service web, plan puis application des
-#      migrations, redémarrage du seul service web.
+#   6. Reconstruction de l’image commune, plan puis application des
+#      migrations, mise à jour du web et des services déjà actifs.
 #   7. Vérification HTTP (page de connexion 200, redirection anonyme 302).
 #
 # Ce script ne touche ni NetBox, ni Oxidized, ni le service db, et
@@ -190,6 +190,8 @@ echo "env=$([ -f .env ] && echo yes || echo no)"
 echo "env_tracked=$(git ls-files --error-unmatch .env >/dev/null 2>&1 && echo yes || echo no)"
 echo "compose_project=$(grep -m1 -E '^name:' docker-compose.yml 2>/dev/null | awk '{print $2}')"
 echo "docker=$(docker compose version >/dev/null 2>&1 && docker info >/dev/null 2>&1 && echo yes || echo no)"
+optional="$(portal_optional)" || exit 2
+echo "optional=${optional//$'\n'/,}"
 echo "web=$(docker inspect -f '{{.State.Status}}' config-portal-web 2>/dev/null || echo absent)"
 echo "db=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' config-portal-db 2>/dev/null || echo absent)"
 echo "curl=$(command -v curl >/dev/null 2>&1 && echo yes || echo no)"
@@ -264,6 +266,7 @@ printf '%s\n' "$3" | cmp -s - "$2/deployed_ok" || fail "SHA de deployed_ok incor
 printf '%s\n' "$3" | cmp -s - "$2/target_commit" || fail "Cible du point incorrecte."
 [[ "$(git rev-parse HEAD)" == "$3" ]] || fail "HEAD distant incorrect."
 portal_validate "$2" "$4" >/dev/null
+portal_optional_validate "$2"
 [[ "$(git rev-parse HEAD)" == "$3" && ! -e "$2/../.deploy.lock" ]] || fail "État modifié pendant le contrôle."
 printf 'validated %s %s\n' "$2" "$3"
 REMOTE
@@ -309,7 +312,7 @@ if grep -qx 'docker-compose.yml' <<< "$CHANGED"; then
     warn "docker-compose.yml est modifié par ce déploiement."
     warn "Examiner le différentiel localement avant validation."
     [ "$ALLOW_COMPOSE" -eq 1 ] || [ "$DRY_RUN" -eq 1 ] \
-        || die "Relancez avec --allow-compose-change après examen (seul le service web sera recréé)."
+        || die "Relancez avec --allow-compose-change après examen."
 fi
 
 echo
@@ -321,7 +324,7 @@ else
     echo "  Fichiers de migration modifiés : aucun"
 fi
 echo "  Sauvegarde de la base avant migrations : oui (pg_dump)"
-echo "  Services touchés : web uniquement (db, NetBox, Oxidized inchangés)"
+echo "  Services touchés : web et services actifs [${R[optional]:-aucun}] (db, NetBox, Oxidized inchangés)"
 
 if [ "$DRY_RUN" -eq 1 ]; then
     echo
@@ -358,7 +361,7 @@ phase="[2–8/10] Exécution distante (voir dernière étape affichée)"
 # =========================================================================
 
 remote_bash "$DEPLOY_PATH" "$DEPLOY_BACKUP_ROOT" "$TARGET_SHA" "$REMOTE_HEAD" \
-    "$TS" "$INCOMING_REF" "$DEPLOY_BRANCH" "$DEPLOY_APP_URL" <<'REMOTE'
+    "$TS" "$INCOMING_REF" "$DEPLOY_BRANCH" "$DEPLOY_APP_URL" "${R[optional]:-}" <<'REMOTE'
 set -euo pipefail
 P="$1"; B="$2"; TARGET="$3"; EXPECTED_HEAD="$4"; TS="$5"
 INCOMING="$6"; BRANCH="$7"; APP_URL="$8"
@@ -395,12 +398,12 @@ git merge-base --is-ancestor HEAD "$TARGET" || fail "Mise à jour non linéaire.
 [ -f .env ] || fail ".env absent."
 
 step "[2/10] Contrôle des services optionnels"
-active="$(docker ps --filter label=com.docker.compose.project=config-portal --format '{{.Label "com.docker.compose.service"}}')"
-if grep -Exq 'sync|config-reader' <<< "$active"; then
-    fail "Service optionnel actif. Organiser une fenêtre coordonnée avant mise à jour."
-fi
+optional="$(portal_optional)"
+[[ "${optional//$'\n'/,}" == "$9" ]] || fail "Liste des services modifiée depuis le plan."
 step "[2/10] Point de restauration $TS"
 mkdir "$RP"
+portal_optional_save "$RP"
+[[ "$(cat "$RP/optional")" == "$optional" ]] || fail "Inventaire modifié."
 echo "$EXPECTED_HEAD" > "$RP/previous_commit"
 echo "$TARGET" > "$RP/target_commit"
 [[ "$(stat -c %a "$RP")" == 700 ]] || fail "Permissions du répertoire incorrectes."
@@ -420,6 +423,10 @@ docker image tag "$image" "$tag"
 [[ "$(docker image inspect -f '{{.Id}}' "$tag")" == "$image" ]] || fail "Tag image incorrect."
 echo "$tag" > "$RP/previous_image"
 
+if grep -Fxq sync "$RP/optional"; then
+    step "[2/10] Verrou PostgreSQL de maintenance"
+    portal_guard_start
+fi
 step "[2/10] Sauvegarde PostgreSQL (pg_dump)"
 docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' \
     > "$RP/config_portal.dump" 2>/dev/null
@@ -445,12 +452,20 @@ docker image inspect -f '{{.Id}}' config-portal-web:local > "$RP/built_image"
 step "[5/10] Contrôles Django et collecte statique"
 portal_checks >/dev/null 2>&1
 step "[6/10] Migrations"
+if [[ -n ${guard_pid:-} ]]; then portal_guard_check; fi
 portal_apply_migrations "$RP" >/dev/null 2>&1
 step "[7/10] Démarrage web"
 portal_up >/dev/null 2>&1
+step "[7/10] Mise à jour des services déjà actifs"
+portal_optional_up "$RP" >/dev/null 2>&1
+if [[ -n ${guard_pid:-} ]]; then
+    portal_guard_check
+    portal_guard_end
+fi
 step "[8/10] Healthchecks"
 portal_http_internal >/dev/null 2>&1
 portal_validate "$RP" "$APP_URL" >/dev/null
+portal_optional_validate "$RP"
 echo "$TARGET" > "$RP/deployed_ok"
 REMOTE
 

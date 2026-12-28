@@ -12,18 +12,29 @@ restent `config-portal`.
 Les règles de développement sont dans [AGENTS.md](AGENTS.md) :
 à lire avant toute intervention.
 
+## Capacités · v0.5.0
+
+[Ouvrir les capacités en local](http://127.0.0.1:8095/capacites/) pour suivre les stocks et les mouvements. Une correspondance validée détermine le débit de référence de chaque service. La consommation reste indisponible. Consulter le [guide](docs/capacities.md), les [permissions](docs/permissions.md) et le [rapport de validation](docs/rapport-0.5.0.md).
+
+Voir les [correctifs avant production](docs/rapport-correctifs-0.5.0.md) et la [procédure de synchronisation continue](docs/deployment.md#activation-et-contrôle-de-la-synchronisation-continue).
+
 ## Parcours de supervision
 
-Le tableau de bord ouvre les listes filtrées. Sous **Changements**, le
+Le tableau de bord ouvre les listes filtrées. Sous **Intervenants**, le
 journal [Connexions réseau](http://127.0.0.1:8095/connexions-reseau/)
 réunit les événements d’accès aux équipements autorisés. Le journal
-des connexions au portail reste dans **Administration**. Voir le
+des connexions au portail se trouve dans **Audit**. Voir le
 [guide fonctionnel](docs/fonctionnalites.md) pour les permissions et
 les règles d’attribution.
 
 ## État actuel
 
-La version signalée sur la VM est **v0.3.2.1**. La **v0.3.3** est locale.
+La **v0.5.0** en développement local utilise exclusivement le [mode clair](docs/design-system.md), y compris dans l’administration Django. Elle est disponible pour validation locale sur [le port 8095](http://127.0.0.1:8095/).
+La navigation latérale et la vue d’ensemble suivent le [système graphique](docs/design-system.md).
+Les [services clients](docs/fonctionnalites.md#services-clients) (clients, débits, contrôles) sont lus à la demande dans les configurations masquées.
+
+Voir le [rapport de validation](docs/rapport-0.4.0.md) et les [captures](docs/captures/v0.4.0/).
+La dernière version signalée sur la VM était **v0.3.2.1**. La v0.3.3 reste la référence Git locale.
 Elle versionne les ressources par fichier et exploite le dernier commit
 Junos sans le confondre avec une attribution confirmée. Consulter les
 [règles d’attribution](docs/attribution.md), la [réanalyse en lecture
@@ -56,7 +67,7 @@ l’heure courante. Une démonstration existante conserve sa référence.
 - Mode démonstration local, fictif et reproductible :
   `./scripts/demo.sh` ([docs/demo.md](docs/demo.md)).
 - Consultation des données importées dans Django Admin, en lecture seule.
-- Service `sync` (toutes les 10 minutes) préparé dans Docker Compose,
+- Service `sync` (NetBox 600 s, Oxidized et Git 120 s par défaut) préparé dans Docker Compose,
   **non activé**.
 - **0.3.0** — interface NetInsight (navigation horizontale, mode clair et
   sombre, Tailwind compilé localement, Chart.js, icônes Lucide, police

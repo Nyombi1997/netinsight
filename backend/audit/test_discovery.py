@@ -14,7 +14,7 @@ from devices.models import Device, Region, Site
 from integrations.tests.helpers import WorkRepo
 
 from .discovery import analyse
-from .headers import junos
+from .headers import cisco, is_cisco, junos
 from .models import ChangeAttribution, CommitObservation, DeviceAccessEvent, Operator
 
 
@@ -59,6 +59,67 @@ class DiscoveryTests(TestCase):
         for wrong in (line + b" bad", line.replace(b"UTC", b"PST"), line.replace(b"11:", b"99:")):
             with self.assertRaises(ValueError):
                 junos(wrong)
+
+    def test_real_oxidized_preamble_and_zone(self):
+        raw = (b"# Chassis   AB0001   ACX710\n#   Xcvr 6   REV 01\n\n#\n"
+               b"## Last commit: 2026-12-28 10:10:56 CAT by agent.un\nversion 20.4R3.8;\n")
+        parsed = junos(raw)
+        self.assertEqual((parsed.username, parsed.zone), ("agent.un", "CAT"))
+        self.assertEqual(parsed.at, datetime(2026, 12, 28, 8, 10, 56, tzinfo=timezone.utc))
+        self.assertIsNone(junos(b"# x\nversion 1;\n" + raw))
+        self.assertIsNone(junos(b"#" * 70000 + b"\n" + raw))
+
+    def test_cisco_parser(self):
+        raw = (b"! Image: ASR920\n!\n! Last configuration change at 10:46:13 LUSAKA Mon Dec 28 2026 by Agent.Un\n"
+               b"! NVRAM config last updated at 09:17:36 LUSAKA Mon Dec 28 2026 by autre\n!\nversion 15.6\n"
+               b"clock timezone LUSAKA 2 0\n")
+        parsed = cisco(raw)
+        self.assertEqual((parsed.username, parsed.zone), ("agent.un", "LUSAKA"))
+        self.assertEqual(parsed.at, datetime(2026, 12, 28, 8, 46, 13, tzinfo=timezone.utc))
+        self.assertEqual(cisco(raw.replace(b"LUSAKA 2 0", b"LUSAKA -3 30")).at,
+                         datetime(2026, 12, 28, 14, 16, 13, tzinfo=timezone.utc))
+        self.assertEqual(cisco(raw.replace(b"LUSAKA", b"CAT").replace(b"clock", b"x")).at, parsed.at)
+        self.assertIsNone(cisco(b"version 15.6\n" + raw))
+        self.assertIsNone(cisco(raw.replace(b" by Agent.Un", b"")))
+        for wrong in (raw.replace(b"clock", b"x"), raw + b"clock timezone LUSAKA 3 0\n",
+                      raw.replace(b"Agent.Un", b"Agent Un"), raw.replace(b"10:46", b"99:46")):
+            with self.assertRaises(ValueError):
+                cisco(wrong)
+
+    def test_cisco_versions_are_attributed(self):
+        self.device.platform, self.device.oxidized_model = "", "ios"
+        self.device.save()
+        self.assertTrue(is_cisco(self.device))
+        for minute, account in (("10", "agent.un"), ("20", "agent.deux")):
+            version = self.version(minute, account)
+            self.repo.write(self.file.path, [
+                f"! Last configuration change at 13:{minute}:00 CAT Mon Dec 21 2026 by {account}", "!",
+                "version 15.6", "hostname x", "clock timezone CAT 2 0", "username z secret hiddenTestValue"])
+            version.commit.hash = self.repo.commit(when=version.committed_at)
+            version.commit.save()
+        analyse()
+        version.refresh_from_db()
+        self.assertEqual((version.observation.source, version.observation.state, version.observation.zone),
+                         ("cisco", "identified", "CAT"))
+        self.assertEqual((version.attribution.source_kind, version.attribution.account_name), ("cisco", "agent.deux"))
+        user = get_user_model().objects.create_user(username="ing")
+        set_role(user, ENGINEER)
+        self.client.force_login(user)
+        page = self.client.get(reverse("devices:tab", args=[self.device.pk, "comparaison"]) + f"?a={version.pk}")
+        self.assertContains(page, "Dernière modification Cisco")
+        self.assertContains(page, "Métadonnée seule")
+        self.assertNotContains(page, "hiddenTestValue")
+        journal = self.client.get(reverse("configurations:changes") + "?source=cisco&periode=tout")
+        self.assertEqual(journal.context["totals"]["changes"], 2)
+
+    def test_unreadable_observation_is_completed(self):
+        version = self.version("10")
+        CommitObservation.objects.create(version=version, state="absent")
+        self.assertEqual(analyse(incremental=True)["versions"], 0)
+        analyse()
+        version.refresh_from_db()
+        self.assertEqual((version.observation.state, version.observation.original), ("first", "lea.mbuyi@example.org"))
+        self.assertEqual(version.attribution.level, "equipment")
 
     def test_replay(self):
         self.version("10")

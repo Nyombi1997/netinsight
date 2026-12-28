@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Intervenants{% endblock %}
 {% block content %}
-{% include "components/page_header.html" with title="Intervenants" subtitle="Activité des agents et ingénieurs sur les équipements, établie à partir des derniers commits Junos et des journaux d'accès (Syslog, TACACS+, RADIUS). Aucune note de performance n'est calculée." %}
+{% include "components/page_header.html" with title="Intervenants" subtitle="Activité des agents et ingénieurs sur les équipements, établie à partir des en-têtes Junos et Cisco et des journaux d'accès (Syslog, TACACS+, RADIUS). Aucune note de performance n'est calculée." %}
 {% if not logging_sources %}
 <div class="alert-info mb-4">{% icon "unplug" "mt-0.5" %}<div><p class="font-medium">Source de journalisation non configurée</p><p>Aucune source Syslog, TACACS+ Accounting ou RADIUS n'est active : les connexions restent inconnues. Les intervenants ne sont jamais déduits des commits Git Oxidized ni des connexions au portail.</p></div></div>
 {% endif %}
@@ -16,7 +16,7 @@
     {% include "components/device_filter.html" %}
     <button class="btn-primary" type="submit">{% icon "filter" %}Filtrer</button><a class="btn-ghost" href="{% url 'audit:operators' %}">Réinitialiser</a>
 </form>
-<section class="card mb-4 overflow-hidden" aria-labelledby="t-ops"><div class="card-header"><div><h2 id="t-ops" class="card-title">Indicateurs par intervenant</h2><p class="card-subtitle">{{ period.label }} · « à vérifier » regroupe les attributions corrélées ou ambiguës, distinctes des attributions confirmées · horaires ouvrés : {{ working_hours }}</p></div></div>
+<section data-live class="card mb-4 overflow-hidden" aria-labelledby="t-ops"><div class="card-header"><div><h2 id="t-ops" class="card-title">Indicateurs par intervenant</h2><p class="card-subtitle">{{ period.label }} · « à vérifier » regroupe les attributions corrélées ou ambiguës, distinctes des attributions confirmées · horaires ouvrés : {{ working_hours }}</p></div></div>
 {% if rows %}
 <div class="table-wrap"><table class="table" data-local-table>
     <thead><tr><th scope="col">Intervenant</th><th scope="col">Équipe</th><th scope="col" class="num">Connexions réseau</th><th scope="col" class="num">Échouées</th><th scope="col" class="num">Changements confirmés</th><th scope="col" class="num">Commits identifiés</th><th scope="col" class="num">À vérifier</th><th scope="col" class="num">Équipements</th><th scope="col" class="num">Sites</th><th scope="col" class="num">Hors horaires</th></tr></thead>
@@ -37,7 +37,7 @@
     {% include "components/chart_card.html" with id="op_hours" title="Interventions confirmées par heure" subtitle="Heure réelle d'intervention (Africa/Kinshasa)" empty="Aucune intervention horodatée." %}
     {% include "components/chart_card.html" with id="op_days" title="Interventions confirmées par jour de la semaine" empty="Aucune intervention horodatée." %}
 </div>
-<section class="card mt-4" aria-labelledby="t-zone"><div class="card-header"><h2 id="t-zone" class="card-title">Changements confirmés par zone</h2></div>
+<section data-live class="card mt-4" aria-labelledby="t-zone"><div class="card-header"><h2 id="t-zone" class="card-title">Changements confirmés par zone</h2></div>
 {% if zone_rows %}<div class="table-wrap"><table class="table" data-local-table><thead><tr><th scope="col">Région</th><th scope="col" class="num">Changements confirmés</th><th scope="col" class="num">Commits identifiés</th><th scope="col" class="num">Intervenants distincts</th></tr></thead><tbody>{% for z in zone_rows %}<tr><td>{{ z.device__site__region__name|default:"Non renseignée" }}</td><td class="num">{{ z.n|nb }}</td><td class="num">{{ z.ops }}</td></tr>{% endfor %}</tbody></table></div>
 {% else %}{% include "components/empty.html" with icon="map" title="Aucune donnée" %}{% endif %}</section>
 {% for id, spec in specs.items %}{% with "spec-"|add:id as sid %}{{ spec|json_script:sid }}{% endwith %}{% endfor %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ device }}{% endblock %}
 {% block content %}
-<nav aria-label="Fil d'Ariane" class="mb-2 flex flex-wrap items-center gap-1 text-xs text-ink-muted dark:text-night-400">
+<nav aria-label="Fil d'Ariane" class="mb-2 flex flex-wrap items-center gap-1 text-xs text-ink-muted">
     <a class="hover:text-primary" href="{% url 'devices:list' %}">Équipements</a>{% icon "chevron-right" "h-3 w-3" %}
     {% if device.site.region %}<a class="hover:text-primary" href="{% url 'devices:region' device.site.region.pk %}">{{ device.site.region }}</a>{% icon "chevron-right" "h-3 w-3" %}{% endif %}
     {% if device.site %}<a class="hover:text-primary" href="{% url 'devices:site' device.site.pk %}">{{ device.site }}</a>{% icon "chevron-right" "h-3 w-3" %}{% endif %}
@@ -10,10 +10,10 @@
 <div class="card mb-4">
     <div class="flex flex-wrap items-start justify-between gap-4 p-5">
         <div class="flex min-w-0 items-start gap-4">
-            <span class="hidden rounded-xl bg-primary-50 p-3 text-primary dark:bg-primary/15 dark:text-primary-200 sm:block">{% icon "server" "h-6 w-6" %}</span>
+
             <div class="min-w-0">
                 <h1 class="break-all text-2xl font-bold tracking-tight">{{ device }}</h1>
-                <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted dark:text-night-400">
+                <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
                     <span class="mono">{{ device.primary_ip|missing:"IP principale non renseignée" }}</span>
                     <span>{{ device.device_type.manufacturer|default:"" }} {{ device.device_type|default:"" }}</span>
                     <span>{{ device.site|default:"Site non renseigné" }}{% if device.site.region %} · {{ device.site.region }}{% endif %}</span>
@@ -25,13 +25,13 @@
             {% if device.netbox_id %}<span class="badge-neutral">NetBox #{{ device.netbox_id }}</span>{% else %}<span class="badge-accent">Absent de NetBox</span>{% endif %}
         </div>
     </div>
-    <div class="grid grid-cols-2 gap-px border-t border-line bg-line dark:border-night-700 dark:bg-night-700 md:grid-cols-4">
-        <div class="bg-white px-5 py-3 dark:bg-night-900"><p class="text-xs text-ink-muted dark:text-night-400">Dernière tentative</p><p class="mt-0.5 text-sm font-semibold">{% if device.last_attempt_at %}{{ device.last_attempt_at|dt }}{% else %}<span class="missing">Aucune</span>{% endif %}</p></div>
-        <div class="bg-white px-5 py-3 dark:bg-night-900"><p class="text-xs text-ink-muted dark:text-night-400">Dernière sauvegarde réussie</p><p class="mt-0.5 text-sm font-semibold">{% if device.last_success_at %}{{ device.last_success_at|dt }}{% elif device.in_oxidized %}<span class="text-danger">Jamais</span>{% else %}<span class="missing">Non supervisé</span>{% endif %}</p></div>
-        <div class="bg-white px-5 py-3 dark:bg-night-900"><p class="text-xs text-ink-muted dark:text-night-400">Dernier changement</p><p class="mt-0.5 text-sm font-semibold">{% if device.last_change_at %}{{ device.last_change_at|dt }}{% else %}<span class="missing">Aucun</span>{% endif %}</p></div>
-        <div class="bg-white px-5 py-3 dark:bg-night-900"><p class="text-xs text-ink-muted dark:text-night-400">Versions</p><p class="mt-0.5 text-sm font-semibold tabular-nums">{{ device.version_count|nb }}</p></div>
+    <div class="grid grid-cols-2 gap-px border-t border-line bg-line md:grid-cols-4">
+        <div class="bg-white px-5 py-3"><p class="text-xs text-ink-muted">Dernière tentative</p><p class="mt-0.5 text-sm font-semibold">{% if device.last_attempt_at %}{{ device.last_attempt_at|dt }}{% else %}<span class="missing">Aucune</span>{% endif %}</p></div>
+        <div class="bg-white px-5 py-3"><p class="text-xs text-ink-muted">Dernière sauvegarde réussie</p><p class="mt-0.5 text-sm font-semibold">{% if device.last_success_at %}{{ device.last_success_at|dt }}{% elif device.in_oxidized %}<span class="text-danger">Jamais</span>{% else %}<span class="missing">Non supervisé</span>{% endif %}</p></div>
+        <div class="bg-white px-5 py-3"><p class="text-xs text-ink-muted">Dernier changement</p><p class="mt-0.5 text-sm font-semibold">{% if device.last_change_at %}{{ device.last_change_at|dt }}{% else %}<span class="missing">Aucun</span>{% endif %}</p></div>
+        <div class="bg-white px-5 py-3"><p class="text-xs text-ink-muted">Versions</p><p class="mt-0.5 text-sm font-semibold tabular-nums">{{ device.version_count|nb }}</p></div>
     </div>
-    <nav class="device-tabs flex overflow-x-auto border-t border-line px-3 dark:border-night-700" aria-label="Onglets de l'équipement">
+    <nav class="device-tabs flex overflow-x-auto border-t border-line px-3" aria-label="Onglets de l'équipement">
         {% for t in tabs %}
         <a href="{% if t.key == 'general' %}{% url 'devices:detail' device.pk %}{% else %}{% url 'devices:tab' device.pk t.key %}{% endif %}" class="tab {% if t.key == tab %}tab-active{% endif %}" {% if t.key == tab %}aria-current="page"{% endif %}>{% icon t.icon %}{{ t.label }}</a>
         {% endfor %}

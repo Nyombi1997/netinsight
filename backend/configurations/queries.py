@@ -80,7 +80,7 @@ def filter_changes(queryset, params, period=None):
     elif review in dict(REVIEW_FILTERS):
         queryset = queryset.filter(review__status=review)
     source = params.get("source")
-    if source in ("junos", "syslog", "radius", "tacacs", "other"):
+    if source in ("junos", "cisco", "syslog", "radius", "tacacs", "other"):
         queryset = queryset.filter(attribution__source_kind=source)
     attribution = params.get("attribution")
     if attribution == "none" or params.get("sans_attribution") == "1":

@@ -20,14 +20,18 @@ def active_section(request):
     if match is None:
         return ""
     namespace, name = match.namespace, match.url_name or ""
+    if name == "capacities":
+        return name
     if name == "dashboard":
         return "dashboard"
     if namespace == "devices":
         return "backups" if name == "backups" else "devices"
     if namespace == "configurations":
-        return "changes"
+        return "devices" if name == "services" else "changes"
     if namespace == "audit":
-        return "changes" if name.startswith(("operator", "source", "network")) else "audit"
+        return "operators" if name.startswith(("operator", "source", "network")) else "audit"
+    if namespace == "core" and name == "settings":
+        return "settings"
     if namespace in ("accounts", "integrations", "core") and name not in ("profile", "password_change", "search"):
         return "administration"
     return ""

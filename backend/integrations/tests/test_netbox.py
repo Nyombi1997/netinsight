@@ -109,6 +109,16 @@ class NetBoxImportTests(TestCase):
         kinds = set(SyncAnomaly.objects.values_list("kind", flat=True))
         self.assertIn(SyncAnomaly.Kind.INCOMPLETE_DATA, kinds)
 
+    @override_settings(SYNC_MAX_REMOVAL_RATIO=1)
+    def test_invalid_row_prevents_archive_but_keeps_valid_updates(self):
+        self.run_import()
+        self.sources.devices[-1] = "invalid"
+        self.sources.devices[0]["name"] = "nouveau-nom"
+        stats, _ = self.run_import()
+        self.assertFalse(stats.details["reponse_complete"])
+        self.assertEqual(Device.objects.filter(in_netbox=True).count(),5)
+        self.assertEqual(Device.objects.get(netbox_id=1).name,"nouveau-nom")
+
     def test_second_import_reports_unchanged(self):
         self.run_import()
         stats, _ = self.run_import()

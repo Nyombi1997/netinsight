@@ -69,3 +69,109 @@ portal_validate() {
         [[ "$code" == "$expected" ]] || fail "$path HTTP $code (attendu $expected)."
     done
 }
+
+# Liste déterministe, limitée aux conteneurs Compose permanents en exécution.
+portal_optional() {
+    local active service
+    active="$(docker ps --filter label=com.docker.compose.project=config-portal --filter label=com.docker.compose.oneoff=False --format '{{.Label "com.docker.compose.service"}}')" || return 1
+    for service in config-reader sync; do
+        if grep -Fxq "$service" <<< "$active"; then echo "$service"; fi
+    done
+}
+
+portal_optional_name() {
+    case "$1" in
+        sync) echo config-portal-sync ;;
+        config-reader) echo config-portal-reader ;;
+        *) fail "Service non autorisé." ;;
+    esac
+}
+
+portal_optional_save() {
+    local rp="$1" service image tag
+    portal_optional > "$rp/optional"
+    while read -r service; do
+        image="$(docker inspect -f '{{.Image}}' "$(portal_optional_name "$service")")"
+        tag="config-portal-web:predeploy-$TS-$service"
+        if docker image inspect "$tag" >/dev/null 2>&1; then fail "Sauvegarde image existante."; fi
+        docker image tag "$image" "$tag"
+        [[ "$(docker image inspect -f '{{.Id}}' "$tag")" == "$image" ]] || fail "Image $service non sauvegardée."
+        echo "$tag" > "$rp/previous_image_$service"
+        if [[ "$service" == sync ]]; then
+            docker exec config-portal-sync python -c 'from config.settings import SYNC_ENABLED; print(str(SYNC_ENABLED).lower())' > "$rp/sync_enabled"
+            grep -Eq '^(true|false)$' "$rp/sync_enabled" || fail "État du planificateur inconnu."
+        fi
+    done < "$rp/optional"
+}
+
+portal_optional_up() {
+    local rp="$1" service container
+    while read -r service; do
+        container="$(portal_optional_name "$service")"
+        portal_optional | cmp -s - "$rp/optional" || fail "Services actifs modifiés après inspection."
+        [[ "$(docker inspect -f '{{.State.Status}}' "$container")" == running ]] || fail "Service arrêté depuis la sauvegarde."
+        [[ "$(docker inspect -f '{{.Image}}' "$container")" == "$(docker image inspect -f '{{.Id}}' "$(cat "$rp/previous_image_$service")")" ]] || fail "Image $service modifiée."
+        if [[ "$service" == sync ]]; then
+            SYNC_ENABLED="$(cat "$rp/sync_enabled")" docker compose --profile sync up -d --no-deps --wait --wait-timeout 120 sync
+        else
+            docker compose --profile reader up -d --no-deps --wait --wait-timeout 120 config-reader
+        fi
+    done < "$rp/optional"
+}
+
+portal_optional_validate() {
+    local rp="$1" service container
+    [[ -f "$rp/optional" && ! -L "$rp/optional" ]] || fail "Inventaire des services absent."
+    portal_optional | cmp -s - "$rp/optional" || fail "Écart de services actifs."
+    while read -r service; do
+        container="$(portal_optional_name "$service")"
+        [[ "$(docker inspect -f '{{.State.Status}}' "$container")" == running ]] || fail "$service arrêté."
+        docker inspect -f '{{.Image}}' "$container" | cmp -s - "$rp/built_image" || fail "Image $service incorrecte."
+        if [[ "$service" == sync ]]; then
+            docker exec config-portal-sync python -c 'from config.settings import SYNC_ENABLED; print(str(SYNC_ENABLED).lower())' | cmp -s - "$rp/sync_enabled" || fail "Activation sync modifiée."
+            docker exec config-portal-sync python manage.py migrate --check >/dev/null 2>&1
+        else
+            [[ "$(docker inspect -f '{{.State.Health.Status}}' "$container")" == healthy ]] || fail "Lecteur indisponible."
+        fi
+    done < "$rp/optional"
+}
+
+# Une connexion indépendante conserve le verrou de session pendant la mise
+# à jour. La fermeture du tube libère aussi le verrou en cas d'abandon.
+portal_guard_start() {
+    local answer
+    coproc GUARD {
+        docker compose run --rm --no-deps -T web python -u -c '
+import os, django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
+from core.locks import advisory_lock
+from django.db import connection
+with advisory_lock("sync_network"), advisory_lock("capacities"):
+    print("locked")
+    for line in __import__("sys").stdin:
+        if line.strip() == "exit":
+            break
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+        print("locked")
+' 2>/dev/null
+    }
+    guard_pid=$GUARD_PID
+    guard_in=${GUARD[1]}
+    guard_out=${GUARD[0]}
+    read -r -t 60 answer <&"$guard_out" && [[ "$answer" == locked ]] ||
+        fail "Synchronisation active ou verrou de maintenance indisponible."
+}
+
+portal_guard_check() {
+    local answer
+    echo check >&"$guard_in"
+    read -r -t 15 answer <&"$guard_out" && [[ "$answer" == locked ]] ||
+        fail "Verrou de maintenance perdu."
+}
+
+portal_guard_end() {
+    echo exit >&"$guard_in"
+    wait "$guard_pid"
+}

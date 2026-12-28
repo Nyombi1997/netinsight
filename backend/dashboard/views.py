@@ -1,4 +1,5 @@
 from django.template.loader import render_to_string
+from django.conf import settings
 from django.http import JsonResponse
 from django.shortcuts import render
 
@@ -6,7 +7,7 @@ from core.listing import PERIODS
 from core.permissions import require_perm
 
 from .charts import dashboard_specs
-from .metrics import build_dashboard, filter_choices, latest_tables, recent_activity
+from .metrics import DeviceFilters, build_dashboard, filter_choices, latest_tables, recent_activity
 
 
 def _kpi_payload(kpis):
@@ -27,8 +28,37 @@ def dashboard(request):
     return render(request, "dashboard/index.html", context)
 
 
+def supervision(data):
+    if not settings.SYNC_ENABLED:
+        return "Synchronisation désactivée"
+    if data["last_run"] and data["last_run"].status == "running":
+        return "Synchronisation en cours"
+    states = {s["status"] for s in data["sources"]}
+    if states & {"unknown", "error"} or not states:
+        return "Données partielles"
+    return "Données obsolètes" if "stale" in states else "En direct"
+
+
+@require_perm("devices.view_device")
+def latest(request):
+    context = latest_tables(request.user, DeviceFilters(request.GET))
+    context["can_view_changes"] = request.user.has_perm("configurations.view_configversion")
+    return JsonResponse({"panels": {"latest": render_to_string("dashboard/_latest.html", context, request=request)}})
+
+
 def _panels(request, data):
+    primary = {k["key"]: k for k in data["kpis_primary"]}
+    rate = next(k for k in data["kpis_secondary"] if k["key"] == "success_rate")
+    durations = {step.source: step.duration for step in data["last_run"].steps.all()} if data["last_run"] else {}
     return {
+        "supervision": supervision(data),
+        "overview": [
+            primary["total"], primary["sites"], primary["supervised"],
+            dict(rate, short="Taux de réussite"), primary["anomalies"],
+        ],
+        "outcome_links": [primary["ox_success"], primary["ox_failure"]],
+        "source_details": [(s, durations.get(s["source"])) for s in data["sources"]],
+        "healthy": all(s["status"] == "ok" for s in data["sources"]),
         **data,
         **latest_tables(request.user, data["filters"]),
         "activity": recent_activity(request.user),

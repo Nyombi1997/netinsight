@@ -13,7 +13,7 @@
     <div><dt>Type</dt><dd>{% badge "change" version.change_type %}</dd></div>
     <div><dt>Lignes</dt><dd><span class="text-success">+{{ version.lines_added }}</span> / <span class="text-danger">−{{ version.lines_removed }}</span></dd></div>
 </dl>
-<div class="flex flex-wrap gap-2 border-t border-line px-5 py-3 dark:border-night-700"><a class="btn-secondary btn-sm" href="{% url 'configurations:change' version.pk %}">{% icon "info" %}Détails du changement</a>{% if perms.configurations.compare_versions %}<a class="btn-primary btn-sm" href="{% url 'devices:tab' device.pk 'comparaison' %}?a={{ version.pk }}">{% icon "git-compare" %}Comparer avec la précédente</a>{% endif %}</div></div>
+<div class="flex flex-wrap gap-2 border-t border-line px-5 py-3"><a class="btn-secondary btn-sm" href="{% url 'configurations:change' version.pk %}">{% icon "info" %}Détails du changement</a>{% if perms.configurations.compare_versions %}<a class="btn-primary btn-sm" href="{% url 'devices:tab' device.pk 'comparaison' %}?a={{ version.pk }}">{% icon "git-compare" %}Comparer avec la précédente</a>{% endif %}</div></div>
 <section class="card overflow-hidden" aria-label="Contenu masqué">
 {% if document %}{% include "configurations/_code.html" %}{% else %}<div class="p-5">{% include "configurations/_reader_status.html" %}</div>{% endif %}
 </section>

@@ -1,0 +1,33 @@
+<div data-capacity-summary>
+{% if request.GET.agent %}<p class="text-sm">Les mouvements sont limités aux attributions confirmées de {{ request.GET.agent }}. Les stocks couvrent le périmètre complet sélectionné.</p>{% endif %}
+<div class="mb-4 text-sm">
+<p>Couverture des observations · {{ coverage }} · Services exclus ou observations sans identifiant · {{ excluded }} · Configurations non interprétées · {{ failed }}</p>
+<p>Couverture du parc actif · {{ fleet_pct }} ({{ fleet.analysed }}/{{ fleet.total }}) · Capacité incertaine identifiable · {{ uncertain }}</p>
+<p class="text-xs text-ink-muted">Les valeurs confirmées ne couvrent que les références validées. Les débits techniques incertains peuvent se recouper et ne sont pas ajoutés au stock.</p>
+<details><summary class="cursor-pointer">Réconciliation du stock · Ensemble du périmètre</summary>
+<dl class="dl-grid mt-3">{% for label,value in balance %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+<p>Le stock initial et ces mouvements expliquent le stock final confirmé. Une absence de référence ne renseigne pas le débit réel.</p>
+<p>{{ warnings }} version(s) avec avertissement sur le parc autorisé.</p></details></div>
+<div class="metrics">
+{% for key,label,value,tip in metrics %}
+<a class="metric" href="{% qs vue=key %}#rapport" aria-describedby="cap-{{ forloop.counter }}"><span><span class="block text-sm font-medium">{{ label }}</span><strong class="block text-2xl tracking-tight">{{ value }}</strong></span><span role="tooltip" id="cap-{{ forloop.counter }}">{{ tip }}</span></a>
+{% endfor %}
+</div>
+<p class="text-sm my-4"><a href="{% qs vue='Ajouté' %}#rapport">Ajouts avec réactivations · {{ added }}</a> &nbsp; <a href="{% qs vue='Retiré' %}#rapport">Total retiré · {{ removed }}</a></p>
+</div>
+{% include "components/chart_card.html" with id="capacity" title=title %}
+{{ spec|json_script:"spec-capacity" }}
+{% if perms.capacities.export %}<div class="flex gap-2"><span class="btn-ghost">Graphique</span><a class="btn-secondary" href="{% qs serie=1 format='csv' %}">CSV</a><a class="btn-secondary" href="{% qs serie=1 format='xlsx' %}">Excel</a></div>{% endif %}
+<div id="rapport" class="mt-4 card">
+{% include "capacities/groups.html" %}
+<div class="card-header"><h2 class="card-title">{{ report }}</h2><span class="text-sm">{{ versions }} version(s) · {% if report == "Stock" or report == "Initial" %}Stock{% else %}Variation{% endif %} {{ table_total }}</span>
+{% if detail and perms.capacities.export %}<a class="btn-secondary ml-auto" href="{% qs format='csv' %}">CSV</a><a class="btn-secondary" href="{% qs format='xlsx' %}">Excel</a>{% endif %}</div>
+{% if detail %}
+<div class="table-wrap"><table class="table"><thead><tr>{% for k,label,sortable in headers %}{% if sortable %}{% sort_th k label %}{% else %}<th>{{ label }}</th>{% endif %}{% endfor %}<th>Actions</th></tr></thead>
+<tbody>{% for p,cells in entries %}<tr>{% for key,val in cells %}<td>{{ val }}</td>{% endfor %}
+<td>{% if identity and p.customer %}<a class="text-primary" href="{% qs client=p.customer vue='Mouvements' %}">{{ p.name }}</a>{% endif %}
+{% if perms.configurations.compare_versions and p.scan.version.previous_version_id %}<a class="text-primary" href="{% url 'devices:tab' p.device_id 'comparaison' %}?de={{ p.scan.version.previous_version_id }}&amp;a={{ p.scan.version_id }}">Comparer</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="40">Aucune observation pour cette sélection.</td></tr>{% endfor %}</tbody></table></div>
+{% include "components/pagination.html" %}
+{% else %}<p class="p-4">La consultation détaillée nécessite une autorisation spécifique.</p>{% endif %}
+</div>

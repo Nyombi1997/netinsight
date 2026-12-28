@@ -1,0 +1,28 @@
+<div data-panel="latest" class="mt-6 grid grid-cols-1 gap-4 2xl:grid-cols-2">
+    <section class="card 2xl:col-span-2" aria-labelledby="titre-derniers">
+        <div class="card-header">
+            <div><h2 id="titre-derniers" class="card-title">Derniers changements</h2></div>
+            {% if can_view_changes %}<a class="btn-ghost" href="{% url 'configurations:changes' %}">Voir tout {% icon "arrow-up-right" %}</a>{% endif %}
+        </div>
+        {% if latest_changes %}
+        <div class="table-wrap"><table class="table recent">
+            <thead><tr><th scope="col">Détection</th><th scope="col">Équipement</th><th scope="col">Site</th><th scope="col">Intervenant</th><th scope="col">Lignes</th></tr></thead>
+            <tbody>
+            {% for v in latest_changes %}
+            <tr>
+                <td class="whitespace-nowrap">{% if can_view_changes %}<a href="{% url 'configurations:change' v.pk %}" aria-label="Détail du changement du {{ v.committed_at|dt }}">{% endif %}{{ v.committed_at|date:"j M H:i" }}{% if can_view_changes %}</a>{% endif %}</td>
+                <td><a href="{% url 'devices:detail' v.device_id %}">{{ v.device }}</a></td>
+                <td>{{ v.device.site|missing }}</td>
+                <td>{% with a=v.attribution %}
+                    {% if perms.audit.view_operator and a.operator and a.level != "unidentified" %}
+                    <a href="{% url 'audit:operator_detail' a.operator.pk %}" title="{{ a.get_level_display }}{% if perms.audit.view_changeattribution %} · {{ a.get_source_kind_display }}{% endif %}">{{ a.operator }}</a>
+                    {% else %}<span class="hint" tabindex="0">—<span role="tooltip">{% if logging_sources %}Intervenant non identifié ou accès restreint{% else %}Source indisponible{% endif %}</span></span>{% endif %}
+                {% endwith %}</td>
+                <td class="whitespace-nowrap"><span class="text-success inline-block min-w-[3rem]">+{{ v.lines_added }}</span><span class="text-danger">−{{ v.lines_removed }}</span></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table></div>
+        {% else %}{% include "components/empty.html" with icon="git-commit-horizontal" title="Aucun changement" text="Aucune version de configuration n'a encore été importée pour ce périmètre." %}{% endif %}
+    </section>
+</div>

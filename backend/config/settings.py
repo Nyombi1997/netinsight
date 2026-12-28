@@ -29,6 +29,7 @@ INSTALLED_APPS = [
 
     "accounts",
     "dashboard",
+    "capacities",
     "devices",
     "configurations",
     "integrations",
@@ -45,6 +46,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
+    "core.polling.PollMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "axes.middleware.AxesMiddleware",
@@ -131,7 +133,7 @@ TEST_RUNNER = "core.test_runner.PortalTestRunner"
 # Identité visuelle (les noms techniques restent « config-portal »).
 PORTAL_NAME = "NetInsight"
 PORTAL_PUBLISHER = "Liquid IT"
-PORTAL_VERSION = "0.3.3"
+PORTAL_VERSION = "0.5.0"
 
 # Authentification
 
@@ -225,6 +227,20 @@ GIT_COMMAND_TIMEOUT = _env_float("GIT_COMMAND_TIMEOUT", 120)
 
 SYNC_ENABLED = _env_bool("SYNC_ENABLED", False)
 SYNC_INTERVAL_MINUTES = int(os.environ.get("SYNC_INTERVAL_MINUTES") or 10)
+
+
+def _sync_seconds(source, default):
+    fallback = SYNC_INTERVAL_MINUTES * 60 if os.environ.get("SYNC_INTERVAL_MINUTES") else default
+    seconds = int(os.environ.get(f"{source}_SYNC_INTERVAL_SECONDS") or fallback)
+    if seconds <= 0:
+        raise ImproperlyConfigured("Intervalle de synchronisation non positif.")
+    return seconds
+
+
+NETBOX_SYNC_INTERVAL_SECONDS = _sync_seconds("NETBOX", 600)
+OXIDIZED_SYNC_INTERVAL_SECONDS = _sync_seconds("OXIDIZED", 120)
+GIT_SYNC_INTERVAL_SECONDS = _sync_seconds("GIT", 120)
+
 # Part maximale d'objets pouvant disparaître d'une source en une seule
 # synchronisation. Au-delà, aucun objet n'est marqué absent (protection
 # contre une réponse partielle ou vide).

@@ -4,6 +4,7 @@ if (reveal) {
   reveal.addEventListener("click", () => {
     password.type = password.type === "password" ? "text" : "password";
     reveal.setAttribute("aria-pressed", password.type === "text");
+    reveal.setAttribute("aria-label", password.type === "text" ? "Masquer le mot de passe" : "Afficher le mot de passe");
   });
   password.form.addEventListener("submit", () => {
     password.type = "password";

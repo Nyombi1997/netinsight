@@ -16,7 +16,7 @@ from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
-from audit.models import AuditEvent, ChangeReview, LogSource, MaintenanceWindow
+from audit.models import HEADER_SOURCES, AuditEvent, ChangeReview, LogSource, MaintenanceWindow
 from audit.reviews import allowed_actions, window_status
 from audit.services import log_event, require_audit
 from core.listing import PAGE_SIZES, PERIODS, apply_sort, paginate, parse_period
@@ -25,13 +25,15 @@ from core.worktime import WorkingHours
 from devices.models import Device, DeviceType, Manufacturer, Region, Site
 from integrations.models import Source, SourceState
 
-from . import readercore
+from . import readercore, service_inventory
 from .diff import compute_diff, unified_rows
 from .gitreader import HASH_RE
 from .masking import MaskingBlocked
 from .models import ConfigFile, ConfigVersion
 from .queries import ATTRIBUTION_FILTERS, REVIEW_FILTERS, change_queryset, filter_changes
 from .reader import ReaderUnavailable, get_reader, read_version, reader_mode
+from .insights import compare_configurations, header_index, without_header
+from .services import CHECKS, compare_services
 
 NO_STORE = "no-store, max-age=0"
 
@@ -71,6 +73,8 @@ def device_tab(request, device, tab, context):
                       details={"version": latest.pk, "commit": latest.commit.hash[:12],
                                "restituee": context["document"] is not None})
         return _no_store(render(request, "configurations/tab_configuration.html", context))
+    if tab == "services":
+        return _device_services(request, device, versions.first(), context)
     if tab == "versions":
         context["page_obj"] = paginate(request, versions, default=50)
         context["page_sizes"] = PAGE_SIZES
@@ -78,6 +82,62 @@ def device_tab(request, device, tab, context):
         context["commit_count"] = versions.values("commit").distinct().count()
         return render(request, "configurations/tab_versions.html", context)
     return _compare(request, device, versions, context)
+
+
+def _service_context(request, rows):
+    """Filtres, tri et pagination communs à la fiche équipement et à la liste globale."""
+    selected = service_inventory.sort_rows(
+        service_inventory.filter_rows(rows, request.GET), request.GET.get("tri"))
+    return {"page_obj": paginate(request, selected, default=50), "page_sizes": PAGE_SIZES,
+            "checks": CHECKS, "total": len(rows),
+            "active_count": sum(r.service.active for r in rows),
+            "check_count": sum(bool(r.checks) for r in rows),
+            "types": sorted({r.service.kind for r in rows if r.service.kind}, key=str.lower)}
+
+
+def _device_services(request, device, version, context):
+    context["version"] = version
+    if version is not None:
+        document, context["error"] = _read(version)
+        rows = []
+        if document is not None:
+            rows = service_inventory.build_rows(
+                [(device, version, service_inventory.version_services(version, document))])
+        context.update(_service_context(request, rows))
+        context["analysed"] = document is not None
+        require_audit(AuditEvent.Action.VIEW_CONFIG, request=request, obj=device,
+                      outcome=AuditEvent.Outcome.SUCCESS if document is not None else AuditEvent.Outcome.FAILURE,
+                      details={"vue": "services", "version": version.pk, "services": len(rows),
+                               "restituee": document is not None})
+    return _no_store(render(request, "configurations/tab_services.html", context))
+
+
+@never_cache
+@require_perm("devices.view_device", "configurations.view_config_content")
+def services(request):
+    """Services clients de tous les équipements du périmètre du compte.
+
+    La recherche textuelle passe par POST : un nom de client ne doit pas
+    apparaître dans une URL ni dans les journaux du serveur.
+    """
+    devices = scope_queryset(Device.objects.exclude(status=Device.Status.ARCHIVED), request.user)
+    term = (request.POST.get("q") or "").strip()[:readercore.MAX_TERM_LENGTH]
+    context = {"reader_mode": reader_mode(), "term": term}
+    inventory = service_inventory.Inventory()
+    if context["reader_mode"] != "disabled":
+        inventory = service_inventory.load_inventory(devices)
+    context.update(_service_context(request, inventory.rows))
+    if term:
+        found = service_inventory.sort_rows(service_inventory.search_rows(inventory.rows, term), None)
+        context.update({"found_count": len(found), "found": found[:service_inventory.MAX_TEXT_RESULTS],
+                        "max_results": service_inventory.MAX_TEXT_RESULTS})
+    context.update({"inventory": inventory, "device_choices": sorted(
+        {r.device.pk: r.device for r in inventory.rows}.values(), key=lambda d: d.name.lower())})
+    require_audit(AuditEvent.Action.VIEW_CONFIG, request=request, object_type="services",
+                  outcome=AuditEvent.Outcome.SUCCESS if inventory.devices else AuditEvent.Outcome.FAILURE,
+                  details={"vue": "services", "equipements": inventory.devices, "services": len(inventory.rows),
+                           "non_lus": inventory.failed + inventory.pending, "recherche_textuelle": bool(term)})
+    return _no_store(render(request, "configurations/services.html", context))
 
 
 def _denied(request, kind, pk):
@@ -129,14 +189,20 @@ def _compare(request, device, versions, context):
         if old_doc is not None and new_doc is not None:
             result = compute_diff(old_doc.lines, new_doc.lines)
             context["diff"] = result
+            context["service_changes"] = [] if result.identical else compare_services(old_doc.lines, new_doc.lines)
+            context["insights"] = [] if result.identical else compare_configurations(old_doc.lines, new_doc.lines)
+            if request.user.has_perm("capacities.details") and old and new.previous_version_id == old.pk:
+                from capacities.models import Point
+                from capacities.stats import impact
+                context["capacity"] = impact(Point.objects.filter(scan__version=new, device=device))
             if (getattr(old, "observation", None) and old.observation.at and
                     getattr(new, "observation", None) and new.observation.at and
-                    old_doc.lines and new_doc.lines and
-                    all(lines[0].startswith("## Last commit: ") for lines in (old_doc.lines, new_doc.lines))):
-                functional = compute_diff(old_doc.lines[1:], new_doc.lines[1:])
+                    None not in (old_head := header_index(old_doc.lines), new_head := header_index(new_doc.lines))):
+                functional = compute_diff(without_header(old_doc.lines), without_header(new_doc.lines))
                 context["functional"] = functional
-                if old_doc.lines[0] != new_doc.lines[0]:
-                    result.summary = [("Métadonnée Junos", "Dernier commit", "Dernier commit", 1),
+                if old_doc.lines[old_head] != new_doc.lines[new_head]:
+                    result.summary = [(f"Métadonnée {'Cisco' if new.observation.source == 'cisco' else 'Junos'}",
+                                       new.observation.label, new.observation.label, 1),
                                       *functional.summary]
             context["unified"] = unified_rows(result)
             context["masked_values"] = max(old_doc.masked_values, new_doc.masked_values)
@@ -234,7 +300,7 @@ def changes(request):
                 remaining.pop("au", None)
             chips.append((key, label, period.label if key == "periode" else request.GET[key][:100], remaining.urlencode()))
     return render(request, "configurations/changes.html", {
-        "source_filters": [("junos", "Dernier commit Junos"), *LogSource.Kind.choices],
+        "source_filters": [*HEADER_SOURCES.items(), *LogSource.Kind.choices],
         "chips": chips, "models": DeviceType.objects.filter(pk__in=devices.values("device_type")).order_by("model"),
         "page_obj": paginate(request, qs), "page_sizes": PAGE_SIZES, "period": period, "periods": PERIODS,
         "totals": totals, "review_filters": REVIEW_FILTERS, "attribution_filters": ATTRIBUTION_FILTERS,

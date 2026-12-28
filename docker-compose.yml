@@ -36,6 +36,11 @@ services:
     restart: unless-stopped
 
     environment:
+      SYNC_ENABLED: ${SYNC_ENABLED:-false}
+      SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-}
+      NETBOX_SYNC_INTERVAL_SECONDS: ${NETBOX_SYNC_INTERVAL_SECONDS:-}
+      OXIDIZED_SYNC_INTERVAL_SECONDS: ${OXIDIZED_SYNC_INTERVAL_SECONDS:-}
+      GIT_SYNC_INTERVAL_SECONDS: ${GIT_SYNC_INTERVAL_SECONDS:-}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?missing}
       DJANGO_DEBUG: "False"
       PORTAL_HTTPS: ${PORTAL_HTTPS:-false}
@@ -87,10 +92,10 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # Service de synchronisation NetBox / Oxidized / Git (toutes les 10 min).
+  # Service de synchronisation NetBox / Oxidized / Git (échéances indépendantes).
   # PRÉPARÉ MAIS NON ACTIVÉ :
   # - profil "sync" : jamais démarré par "docker compose up -d" ni par
-  #   scripts/deploy.sh (qui ne recrée que le service web) ;
+  #   scripts/deploy.sh si le service est arrêté ;
   # - SYNC_ENABLED=false par défaut : la boucle ne contacte aucune source.
   # Activation (après validation) : voir docs/deployment.md.
   sync:
@@ -125,7 +130,10 @@ services:
       OXIDIZED_GIT_PATH: /data/oxidized/configs.git
       OXIDIZED_GIT_REF: ${OXIDIZED_GIT_REF:-HEAD}
       SYNC_ENABLED: ${SYNC_ENABLED:-false}
-      SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-10}
+      SYNC_INTERVAL_MINUTES: ${SYNC_INTERVAL_MINUTES:-}
+      NETBOX_SYNC_INTERVAL_SECONDS: ${NETBOX_SYNC_INTERVAL_SECONDS:-}
+      OXIDIZED_SYNC_INTERVAL_SECONDS: ${OXIDIZED_SYNC_INTERVAL_SECONDS:-}
+      GIT_SYNC_INTERVAL_SECONDS: ${GIT_SYNC_INTERVAL_SECONDS:-}
       SYNC_MAX_REMOVAL_RATIO: ${SYNC_MAX_REMOVAL_RATIO:-0.2}
       SYNC_LOG_LEVEL: ${SYNC_LOG_LEVEL:-INFO}
 
@@ -158,8 +166,8 @@ services:
 
   # Service interne de lecture des configurations (0.3.0).
   # PRÉPARÉ MAIS NON ACTIVÉ : profil "reader", jamais démarré par
-  # "docker compose up -d" ni par scripts/deploy.sh.
-  # - seul ce service monte le dépôt Git Oxidized, en lecture seule ;
+  # "docker compose up -d" ni par scripts/deploy.sh si le service est arrêté.
+  # - ce service et sync montent le dépôt Git Oxidized, en lecture seule ;
   # - il ne reçoit ni base de données ni secret de connecteur ;
   # - il ne publie aucun port : accessible uniquement par le service web ;
   # - il ne renvoie que du contenu masqué (secrets remplacés).

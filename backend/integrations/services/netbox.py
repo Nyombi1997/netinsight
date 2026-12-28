@@ -150,6 +150,7 @@ class NetBoxClient:
                 expected = data["count"]
             for item in data["results"]:
                 if not isinstance(item, dict):
+                    self.invalid_items = True
                     continue
                 object_id = positive_int(item.get("id"))
                 if object_id is not None and object_id in seen_ids:
@@ -268,7 +269,8 @@ def import_netbox(client, anomalies, now):
     SYNC_MAX_REMOVAL_RATIO.
     """
     stats = StepStats()
-    sites, sites_expected, _ = client.fetch_sites()
+    client.invalid_items = False
+    sites, sites_expected, site_duplicates = client.fetch_sites()
     devices, devices_expected, duplicates = client.fetch_devices()
 
     upserter = _Upserter(stats, now)
@@ -326,7 +328,9 @@ def import_netbox(client, anomalies, now):
             existing[netbox_id] = device
         stats.count(save_if_changed(device, values, always={"last_seen_at": now}))
 
-    complete = True
+    complete = (bool(seen_ids) and not (duplicates or site_duplicates or client.invalid_items)
+                and len(seen_ids) == len(devices)
+                and all(positive_int(site.get("id")) is not None for site in sites))
     if devices_expected is not None and devices_expected != len(seen_ids):
         complete = False
         anomalies.add(
@@ -335,6 +339,7 @@ def import_netbox(client, anomalies, now):
             "(données modifiées pendant la lecture ?) : aucun équipement n'est archivé.",
         )
     if sites_expected is not None and sites_expected != len(sites):
+        complete = False
         anomalies.add(
             SyncAnomaly.Kind.INCOMPLETE_DATA, "site-count-mismatch",
             f"NetBox annonce {sites_expected} sites mais {len(sites)} ont été reçus.",

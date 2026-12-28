@@ -111,7 +111,7 @@ def correlate(versions=None, is_demo=False):
             if observation and observation.state in ("first", "identified") and level != L.CONFIRMED:
                 if not account or account.lower() != observation.original.lower():
                     level = L.CONFLICT
-                    evidence.append("Désaccord avec le dernier commit Junos.")
+                    evidence.append(f"Désaccord avec l’en-tête de l’équipement ({observation.label}).")
                 elif current and current.level == L.EQUIPMENT:
                     continue
             operator = event.account.operator if event is not None and event.account_id else None

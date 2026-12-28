@@ -57,6 +57,19 @@ esac
 
 DOCKER = r'''
 case "$*" in
+    "ps "*)
+        for s in config-reader sync; do if [[ -f "$D/$s" ]]; then echo "$s"; fi; done ;;
+    "exec config-portal-sync python -c"*) echo "${WORKER_ENABLED:-false}" ;;
+    "exec config-portal-sync python manage.py migrate --check") true ;;
+    "compose --profile "*" up "*)
+        s="${!#}"
+        if [[ "$s" == sync ]]; then [[ "$SYNC_ENABLED" == "${WORKER_ENABLED:-false}" ]] || exit 80; fi
+        echo "$s" >> "$D/optional_updates"
+        cp "$D/local" "$D/$s" ;;
+    "inspect -f {{.State.Health.Status}} config-portal-reader") echo healthy ;;
+    "inspect -f {{.Image}} config-portal-reader") cat "$D/config-reader" ;;
+    "inspect -f {{.Image}} config-portal-sync")
+        if [[ "$FAULT" == oldsync && $(cat "$D/count") == 3 ]]; then echo old; else cat "$D/sync"; fi ;;
     *pg_dump*)
         cat >/dev/null
         if [[ $FAULT == mode ]]; then chmod 644 "$B"/*/env.backup; fi
@@ -80,6 +93,13 @@ case "$*" in
     "compose up "*) cp "$D/local" "$D/active" ;;
     *"migrate --noinput") [[ $FAULT != migrate ]] || exit 43; echo migrated > "$D/schema" ;;
     *"exec -T web python manage.py migrate --check") [[ $FAULT != pending || $(cat "$D/count") != 3 ]] ;;
+    "compose run "*"python -u -c"*)
+        [[ "$FAULT" != busy ]] || exit 3
+        echo locked
+        while read -r command; do
+            [[ "$command" == exit ]] && break
+            echo locked
+        done ;;
     "compose run "*) cat >/dev/null ;;
     "compose version"|info|"ps "*|*"config --quiet"|*pg_isready*) ;;
     *) exit 92 ;;
@@ -143,6 +163,44 @@ class Deployment(unittest.TestCase):
         for name in ("writes", "tag", "saved", "schema"):
             self.assertFalse((self.d / name).exists())
         self.assertEqual((self.d / "head").read_text().strip(), OLD)
+
+    def test_optional(self):
+        for service in ("sync", "config-reader"):
+            (self.d / service).write_text("old\n")
+        log = self.deploy("", "--dry-run", success=True)
+        self.assertIn("config-reader,sync", log)
+        self.assertFalse((self.d/"optional_updates").exists())
+        self.deploy(success=True)
+        self.assertEqual((self.d/"optional_updates").read_text().splitlines(), ["config-reader", "sync"])
+        rp, = self.b.iterdir()
+        self.assertEqual((rp/"sync_enabled").read_text().strip(), "false")
+        for service in ("sync","config-reader"):
+            self.assertTrue((rp/f"previous_image_{service}").exists())
+
+    def test_reader_alone(self):
+        (self.d/"config-reader").write_text("old\n")
+        self.deploy(success=True)
+        self.assertEqual((self.d/"optional_updates").read_text().splitlines(), ["config-reader"])
+        self.assertFalse((self.d/"sync").exists())
+
+    def test_active_worker(self):
+        self.env["WORKER_ENABLED"] = "true"
+        (self.d/"sync").write_text("old\n")
+        self.deploy(success=True)
+        rp, = self.b.iterdir()
+        self.assertEqual((rp/"sync_enabled").read_text().strip(), "true")
+        self.assertEqual((self.d/"optional_updates").read_text().splitlines(), ["sync"])
+
+    def test_busy_worker(self):
+        (self.d/"sync").write_text("old\n")
+        self.deploy("busy")
+        self.assertFalse((self.d/"schema").exists())
+        self.assertFalse((self.d/"optional_updates").exists())
+
+    def test_only_sync_independent_check(self):
+        (self.d/"sync").write_text("old\n")
+        self.deploy("oldsync")
+        self.assertEqual((self.d/"optional_updates").read_text().splitlines(), ["sync"])
 
     def test_partial(self):
         self.assertIn("code 42", self.deploy("build"))

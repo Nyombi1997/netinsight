@@ -26,15 +26,6 @@
     return node;
   };
 
-  NI.fetchJson = function (url) {
-    return fetch(url, { headers: { Accept: "application/json", "X-Requested-With": "fetch" }, credentials: "same-origin" })
-      .then(function (r) {
-        if (r.status === 401 || r.redirected) { window.location.reload(); throw new Error("session"); }
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.json();
-      });
-  };
-
   // --- Menus déroulants ---------------------------------------------------
   function closeMenus(except) {
     document.querySelectorAll("[data-menu]").forEach(function (menu) {
@@ -71,32 +62,117 @@
     }
   });
 
-  // --- Menu mobile ---------------------------------------------------------
-  var mobileToggle = document.querySelector("[data-mobile-toggle]");
-  if (mobileToggle) {
-    var mobileMenu = document.getElementById("menu-mobile");
-    mobileToggle.addEventListener("click", function () {
-      mobileMenu.hidden = !mobileMenu.hidden;
-      mobileToggle.setAttribute("aria-expanded", mobileMenu.hidden ? "false" : "true");
+  const sidebar = document.getElementById("sidebar");
+  const toggle = document.querySelector("[data-sidebar]");
+  const shade = document.getElementById("shade");
+  const mobile = matchMedia("(max-width:767px)");
+  const tablet = matchMedia("(max-width:1100px)");
+  const root = document.documentElement;
+  let preference;
+  try { preference = localStorage.getItem("ni-compact"); } catch {}
+
+  function layout(open = false) {
+    const compact = !mobile.matches && (preference === null || preference === undefined ? tablet.matches : preference === "1");
+    root.classList.toggle("compact", compact);
+    sidebar.classList.toggle("open", open);
+    shade.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(mobile.matches ? open : !compact));
+    for (const node of document.querySelectorAll("body > :is(header,main,footer,a)")) node.inert = open;
+    if (open) sidebar.querySelector("[data-close]").focus();
+  }
+  function dismiss() {
+    closeMenus();
+    layout();
+    toggle.focus();
+  }
+  function resizeRail() {
+    preference = root.classList.contains("compact") ? "0" : "1";
+    try { localStorage.setItem("ni-compact", preference); } catch {}
+    layout();
+  }
+  if (sidebar) {
+    layout();
+    for (const query of [mobile, tablet]) query.addEventListener("change", dismiss);
+    toggle.addEventListener("click", () => mobile.matches ? layout(true) : resizeRail());
+    sidebar.querySelector("[data-close]").addEventListener("click", dismiss);
+    shade.addEventListener("click", dismiss);
+    sidebar.addEventListener("click", event => {
+      if (root.classList.contains("compact") && event.target.closest("nav button")) resizeRail();
+    }, true);
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !shade.hidden) dismiss();
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !event.altKey) {
+        event.preventDefault();
+        if (!shade.hidden) dismiss();
+        if (mobile.matches) document.querySelector(".nav-actions > a").click();
+        else document.getElementById("recherche-globale").focus();
+      }
     });
   }
 
-  // --- Thème ----------------------------------------------------------------
-  document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
-    button.addEventListener("click", function () {
-      var dark = document.documentElement.classList.toggle("dark");
-      try { localStorage.setItem("ni-theme", dark ? "dark" : "light"); } catch (e) { /* ignoré */ }
-      document.dispatchEvent(new CustomEvent("ni:theme"));
-    });
+  const dashboard = document.querySelector("[data-dashboard-form]");
+  // Les formulaires GET restent utilisables sans JavaScript.
+  document.querySelectorAll('main form.card[method="get"]').forEach((form, index) => {
+    const search = form.querySelector('input[type="search"][name="q"]');
+    const bar = NI.el("div", {class:"filter-bar"});
+    form.before(bar);
+    form.id ||= "filters-" + index;
+    if (search) {
+      const group = search.closest("form > div");
+      if (group && group.querySelectorAll("input,select").length === 1) {
+        search.setAttribute("form", form.id);
+        bar.append(group);
+      }
+    }
+    const button = NI.el("button", {type:"button", class:"btn-secondary", "aria-controls":form.id},
+      [NI.icon("sliders-horizontal"), "Filtres"]);
+    bar.append(button);
+    function expand(open) {
+      form.hidden = !open;
+      button.setAttribute("aria-expanded", String(open));
+    }
+    button.addEventListener("click", () => expand(form.hidden));
+    expand(!!form.querySelector('[role="alert"],.text-danger'));
+    if (!form.querySelector("[data-filter-chip]")) bindFilterSummary(form, bar);
   });
 
+  if (dashboard) bindFilterSummary(dashboard, dashboard);
+
+  function bindFilterSummary(form, bar) {
+    const chips = NI.el("div", {class:"flex flex-wrap gap-2"});
+    if (form === dashboard) {
+      chips.classList.add("w-full", "empty:hidden");
+      form.querySelector("#advanced").before(chips);
+    } else bar.append(chips);
+    function updateChips() {
+      chips.replaceChildren();
+      const url = new URL(location.href);
+      for (const [key, value] of url.searchParams) {
+        if (form === dashboard && !["region","site","constructeur","equipement"].includes(key)) continue;
+        const field = form.elements.namedItem(key);
+        if (!value || !field || field.type === "search" || ["page","tri","ordre","export","par_page"].includes(key)) continue;
+        const label = field.labels?.[0]?.textContent.trim() || key;
+        const text = field.selectedOptions?.[0]?.text || (field.type === "checkbox" ? "" : value);
+        const next = new URL(url);
+        next.searchParams.delete(key);
+        next.searchParams.delete("page");
+        if (key === "periode") ["du","au"].forEach(k => next.searchParams.delete(k));
+        chips.append(NI.el("a", {href:next.pathname + next.search, class:"btn-ghost btn-sm",
+          "aria-label":"Retirer " + label + " " + text}, [label + " " + text, NI.icon("x")]));
+      }
+    }
+    updateChips();
+    if (form.hasAttribute("data-inventory")) document.addEventListener("ni:inventory", updateChips);
+  }
   // --- Notifications ----------------------------------------------------------
   var bell = document.querySelector("[data-notifications-button]");
   if (bell) {
     var countNode = document.querySelector("[data-notifications-count]");
     var listNode = document.querySelector("[data-notifications-list]");
     var loadNotifications = function () {
-      NI.fetchJson(bell.getAttribute("data-url")).then(function (data) {
+      return NI.poll(bell.getAttribute("data-url")).then(async function (response) {
+        if (!response) return;
+        const data = await response.json();
         var total = data.total || 0;
         countNode.textContent = total > 99 ? "99+" : String(total);
         countNode.classList.toggle("hidden", total === 0);
@@ -112,18 +188,18 @@
             NI.el("span", { class: "mt-0.5 " + tone }, [NI.icon(item.icon)]),
             NI.el("span", { class: "min-w-0" }, [
               NI.el("span", { class: "block font-medium", text: item.title }),
-              NI.el("span", { class: "block text-xs text-ink-muted dark:text-night-400", text: item.text })
+              NI.el("span", { class: "block text-xs text-ink-muted", text: item.text })
             ]),
-            NI.el("span", { class: "ml-auto rounded-full bg-slate-100 px-2 text-xs font-semibold tabular-nums dark:bg-night-800", text: String(item.count) })
+            NI.el("span", { class: "ml-auto rounded-full bg-slate-100 px-2 text-xs font-semibold tabular-nums", text: String(item.count) })
           ]));
         });
       }).catch(function () {
-        listNode.textContent = "";
+        if (listNode.childElementCount) return;
         listNode.appendChild(NI.el("p", { class: "px-3 py-4 text-sm text-danger", text: "Notifications indisponibles pour le moment." }));
       });
     };
     loadNotifications();
-    setInterval(loadNotifications, 120000);
+    NI.every("notifications", loadNotifications);
   }
 
   // --- Formulaires ------------------------------------------------------------
@@ -245,7 +321,7 @@ document.addEventListener("click", async event => {
     else await expand.closest(".card").requestFullscreen();
   }
   const row = event.target.closest("[data-change-row]");
-  if (row && !event.target.closest("a,button,input") && !window.getSelection().toString())
+  if (row && !event.target.closest("a,button,input,details") && !window.getSelection().toString())
     row.querySelector("a").click();
 });
 document.addEventListener("change", event => {
@@ -277,7 +353,11 @@ document.querySelectorAll(".truncate,.line-clamp-2").forEach(el => {
 });
 
 document.querySelectorAll("[data-filter-chip]").forEach(chip => {
-  const field = chip.closest("form").elements.namedItem(chip.dataset.filterChip);
+
+  const form = chip.closest("form");
+  const field = form.elements.namedItem(chip.dataset.filterChip);
+  const bar = form.previousElementSibling;
+  if (bar?.classList.contains("filter-bar")) bar.append(chip);
   const option = field?.selectedOptions?.[0];
   if (option?.value && field.name !== "periode") {
     chip.querySelector("span").textContent = option.textContent;
@@ -286,7 +366,7 @@ document.querySelectorAll("[data-filter-chip]").forEach(chip => {
 });
 
 // Listes complètes déjà autorisées par le serveur, sans pagination distante.
-document.querySelectorAll("table[data-local-table]").forEach(table => {
+window.NI.localTable = function(table, savedState) {
   const body = table.tBodies[0];
   if (!body || !table.tHead || body.rows.length < 2) return;
   const rows = Array.from(body.rows);
@@ -345,5 +425,16 @@ document.querySelectorAll("table[data-local-table]").forEach(table => {
     sort.title = "Trier par " + label;
     th.replaceChildren(sort);
   });
-  render(0);
-});
+  if (savedState) {
+    size.value = savedState.size;
+    const th = headers[savedState.column];
+    if (th) {
+      if (savedState.desc) th.setAttribute("aria-sort", "ascending");
+      th.querySelector("button")?.click();
+    }
+  }
+  table.localState = () => ({page, size:size.value, column:headers.findIndex(h => h.hasAttribute("aria-sort")),
+    desc:headers.some(h => h.getAttribute("aria-sort") === "descending")});
+  render(Math.min(savedState?.page || 0, Math.ceil(rows.length / Number(size.value))-1));
+};
+document.querySelectorAll("table[data-local-table]").forEach(table => NI.localTable(table));

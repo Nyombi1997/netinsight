@@ -3,7 +3,8 @@ from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
 from core import health
-from dashboard.views import dashboard, dashboard_data
+from capacities.views import capacity_view
+from dashboard.views import dashboard, dashboard_data, latest
 
 urlpatterns = [
     path("health/live/", health.live),
@@ -25,7 +26,10 @@ urlpatterns = [
         name="logout",
     ),
 
+    path("capacites/", capacity_view, name="capacities"),
+    path("capacites/actualiser/", capacity_view, name="capacity_poll"),
     path("", dashboard, name="dashboard"),
+    path("api/derniers-changements/", latest, name="dashboard_latest"),
     path("api/tableau-de-bord/", dashboard_data, name="dashboard_data"),
     path("", include("core.urls")),
     path("", include("devices.urls")),

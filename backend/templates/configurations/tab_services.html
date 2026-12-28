@@ -1,0 +1,14 @@
+{% extends "devices/_layout.html" %}
+{% block tab %}
+{% if total %}{% include "configurations/_service_filters.html" %}{% endif %}
+<section class="card overflow-hidden" aria-labelledby="t-srv">
+    <div class="card-header"><div><h2 id="t-srv" class="card-title">Services clients</h2>
+        {% if analysed %}<p class="card-subtitle">{{ total|nb }} service{{ total|pluralize }}, dont {{ active_count|nb }} actif{{ active_count|pluralize }} et {{ check_count|nb }} à vérifier · version du {{ version.committed_at|dt:"s" }}. Les CID en double sont recherchés sur cet équipement seulement.</p>{% endif %}</div></div>
+    {% if not version %}{% include "components/empty.html" with icon="file-x" title="Aucune version enregistrée" text="Aucune sauvegarde de configuration n'est rattachée à cet équipement dans l'historique Git." %}
+    {% elif not analysed %}<div class="p-5">{% include "configurations/_reader_status.html" %}</div>
+    {% elif page_obj.object_list %}{% include "configurations/_service_table.html" with rows=page_obj sortable=True %}
+    {% include "components/pagination.html" with noun="services" %}
+    {% elif total %}{% include "components/empty.html" with icon="search-x" title="Aucun résultat" text="Aucun service ne correspond aux filtres." %}
+    {% else %}{% include "components/empty.html" with icon="network" title="Aucun service client reconnu" text="Aucune description de port ne correspond à un client dans cette configuration." %}{% endif %}
+</section>
+{% endblock %}

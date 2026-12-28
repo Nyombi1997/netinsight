@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Capacités{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold tracking-tight lg:text-3xl">Capacités{% if identity and request.GET.client %} · Client {{ request.GET.client }}{% endif %}</h1>
+<p class="text-sm text-ink-muted mb-4">Débits configurés · Consommation réelle indisponible</p>
+<form class="mb-4 flex flex-wrap items-end gap-3" method="get">
+<label>Du<input class="input" type="date" name="du" value="{{ start }}"></label>
+<label>Au<input class="input" type="date" name="au" value="{{ end }}"></label>
+<label>Granularité<select class="select" name="pas">{% for k,v in grains.items %}<option value="{{ k }}" {% if k == grain %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+<label>Unité<select class="select" name="unite"><option value="">Automatique</option><option {% if unit == 'Mbps' %}selected{% endif %}>Mbps</option><option {% if unit == 'Gbps' %}selected{% endif %}>Gbps</option></select></label>
+<label>Graphique<select class="select" name="graph">{% for k,v in charts.items %}<option value="{{ k }}" {% if k == graph %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+<button class="btn-primary">Appliquer</button><a class="btn-ghost" href="{% url 'capacities' %}">Réinitialiser</a>
+<details class="w-full"><summary class="cursor-pointer text-sm font-medium">Filtres{% if detail %} et colonnes{% endif %}</summary>
+<div class="flex flex-wrap items-end gap-3 mt-3">
+{% for key,label,val in controls %}<label>{{ label }}<input class="input" name="{{ key }}" value="{{ val }}"></label>{% endfor %}
+{% if agent %}<label>Intervenant confirmé (mouvements)<input class="input" name="agent" value="{{ request.GET.agent }}"></label>{% endif %}
+{% if detail %}<label>Recherche<input class="input" name="q" value="{{ request.GET.q }}"></label>
+<label>Rapport<select class="select" name="vue">{% for v in reports %}<option {% if v == report %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+{% for k,label in columns.items %}<label class="text-sm"><input type="checkbox" name="col" value="{{ k }}" {% if k in selected %}checked{% endif %}> {{ label }}</label>{% endfor %}{% endif %}
+<button class="btn-secondary">Filtrer</button></div></details></form>
+<p role="status" id="capacity-status"></p>
+<div id="capacity-panel" data-url="{% url 'capacity_poll' %}">{% include "capacities/panel.html" %}</div>
+{% endblock %}
+{% block scripts %}
+<script src="{% asset 'vendor/chart.umd.min.js' %}"></script>
+<script src="{% asset 'js/charts.js' %}"></script>
+<script src="{% asset 'js/capacities.js' %}"></script>
+{% endblock %}

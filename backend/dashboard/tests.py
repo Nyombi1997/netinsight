@@ -95,3 +95,35 @@ class DashboardMetricsTests(DemoPortalTestCase):
         self.assertEqual(anomalies.paginator.count, data["anomalies"]["value"])
         zones = client.get(data["sites"]["url"]).context["rows"]
         self.assertEqual([row["id"] for row in zones], [region.pk])
+
+
+class OverviewPresentationTests(DemoPortalTestCase):
+    def test_navigation_respects_permissions(self):
+        for user in (self.reader, self.admin):
+            response = self.client_for(user).get(reverse("dashboard"))
+            self.assertContains(response, 'id="sidebar"', count=1)
+            self.assertContains(response, "Vue d’ensemble")
+            self.assertEqual(reverse("accounts:users") in response.content.decode(),
+                             user.has_perm("accounts.manage_users"))
+
+    def test_refresh_uses_same_five_metrics(self):
+        client = self.client_for(self.admin)
+        page = client.get(reverse("dashboard"))
+        self.assertEqual([k["key"] for k in page.context["overview"]],
+                         ["total", "sites", "supervised", "success_rate", "anomalies"])
+        panels = client.get(reverse("dashboard_data")).json()["panels"]
+        self.assertEqual(panels["summary"].count('class="metric '), 5)
+        for source in ("NetBox", "Oxidized", "Git"):
+            self.assertIn(source, panels["state"])
+
+    def test_source_error_summary_omits_internal_message(self):
+        from integrations.models import SourceState
+
+        SourceState.objects.update(last_status="failed", last_error="internal-test-sentinel")
+        client = self.client_for(self.admin)
+        page = client.get(reverse("dashboard"))
+        self.assertContains(page, "À vérifier")
+        self.assertNotContains(page, "internal-test-sentinel")
+        payload = client.get(reverse("dashboard_data")).json()
+        self.assertIn("Échec de la synchronisation", payload["panels"]["state"])
+        self.assertNotIn("internal-test-sentinel", str(payload))

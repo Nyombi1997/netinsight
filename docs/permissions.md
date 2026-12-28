@@ -12,6 +12,7 @@ Il passe par le même masquage que les autres utilisateurs.
 | Inventaire, zones, états des sauvegardes, anomalies, recherche d’équipements | Oui | Oui | Oui |
 | Chronologie et journal des changements, métadonnées | Oui | Oui | Oui |
 | Configuration actuelle et versions masquées | Non | Oui | Oui |
+| Services clients (liste globale et onglet de la fiche équipement) | Non | Oui | Oui |
 | Comparaison côte à côte, unifiée et résumé | Non | Oui | Oui |
 | Recherche POST dans les configurations masquées | Non | Oui | Oui |
 | CSV des équipements et des changements | Non | Oui | Oui |
@@ -47,3 +48,17 @@ Django Admin aux comptes techniques contrôlés séparément.
 Accès public limité aux points nécessaires à la connexion, aux ressources
 statiques et aux sondes. Les URL directes sont contrôlées côté serveur.
 Tests de référence dans accounts, audit, configurations, core, dashboard et devices.
+
+## Capacités v0.5.0
+
+Le droit devices.view_device ouvre la synthèse et son actualisation. Le périmètre des équipements autorisés est appliqué avant restitution. Aucun droit de la liste suivante n’est ajouté automatiquement aux trois profils. Les superutilisateurs conservent le comportement Django. Affecter les permissions individuelles ou un groupe supplémentaire dédié, les groupes standard étant reconstruits par init_roles.
+
+| Permission | Accès |
+| --- | --- |
+| capacities.details | Lignes techniques, mouvements, alertes et résumés selon les autres permissions applicables |
+| capacities.identities | En plus de details, clients, identifiants, services et fiche filtrée |
+| capacities.export | Séries et regroupements autorisés, lignes détaillées avec details seulement |
+| capacities.validate | Validation des associations dans l’administration avec identities, accès staff et périmètre global |
+| capacities.rules | Règles dans l’administration avec accès staff et périmètre global |
+
+Les intervenants nécessitent audit.view_operator. Les références de ticket et le statut de justification nécessitent audit.view_changereview. Les droits de configuration et de comparaison restent indépendants. Les validations, changements de règles et exports passent par le journal du portail. Le formulaire d’administration conserve CSRF. Les rapports n’incluent ni contenu brut ni justification libre. Réserver les détails techniques aux personnes habilitées, les noms des interfaces et politiques pouvant eux-mêmes porter une référence client.

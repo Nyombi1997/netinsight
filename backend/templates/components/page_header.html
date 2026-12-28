@@ -1,7 +1,7 @@
 <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
     <div class="min-w-0">
-        {% if breadcrumb %}<nav aria-label="Fil d'Ariane" class="mb-1 flex flex-wrap items-center gap-1 text-xs text-ink-muted dark:text-night-400">{% for crumb in breadcrumb %}{% if crumb.url %}<a class="hover:text-primary" href="{{ crumb.url }}">{{ crumb.label }}</a>{% else %}<span>{{ crumb.label }}</span>{% endif %}{% if not forloop.last %}{% icon "chevron-right" "h-3 w-3" %}{% endif %}{% endfor %}</nav>{% endif %}
+        {% if breadcrumb %}<nav aria-label="Fil d'Ariane" class="mb-1 flex flex-wrap items-center gap-1 text-xs text-ink-muted">{% for crumb in breadcrumb %}{% if crumb.url %}<a class="hover:text-primary" href="{{ crumb.url }}">{{ crumb.label }}</a>{% else %}<span>{{ crumb.label }}</span>{% endif %}{% if not forloop.last %}{% icon "chevron-right" "h-3 w-3" %}{% endif %}{% endfor %}</nav>{% endif %}
         <h1 class="text-2xl font-bold tracking-tight lg:text-[28px]">{{ title }}</h1>
-        {% if subtitle %}<p class="mt-1 text-sm text-ink-muted dark:text-night-400">{{ subtitle }}</p>{% endif %}
+        {% if subtitle %}<p class="mt-1 text-sm text-ink-muted">{{ subtitle }}</p>{% endif %}
     </div>
 </div>

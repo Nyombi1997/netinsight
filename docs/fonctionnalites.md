@@ -1,20 +1,22 @@
-# NetInsight 0.3.1 — fonctionnalités
+# NetInsight 0.4.0 — fonctionnalités
 
-Ce document décrit l'interface et les modules ajoutés par la version
-0.3.0 (« refonte graphique et module de supervision »). Le moteur de
-synchronisation est décrit dans [synchronisation.md](synchronisation.md),
+Le moteur de synchronisation est décrit dans [synchronisation.md](synchronisation.md),
 les modèles dans [data-model.md](data-model.md).
 
 ## Interface
 
 - Identité « NetInsight by Liquid IT » ; noms techniques inchangés.
-- Navigation principale horizontale (sous-menus) ; menu repliable sur
-  tablette et mobile. AGENTS.md mentionne une navigation latérale :
-  la spécification 0.3.0 impose une navigation horizontale, retenue ici.
+- Navigation latérale rétractable selon les permissions. Les connexions
+  réseau sont sous Intervenants, les connexions au portail sous Audit.
+  Le profil est au bas du menu. Échap ferme le volet mobile.
+- Ctrl + K ouvre la recherche. Les formulaires de liste regroupent les
+  filtres sous un bouton et proposent de retirer les critères actifs.
+  Les liens de pagination conservent les paramètres de recherche.
 - Recherche globale (équipement, IP, numéro de série, site, région),
   notifications calculées en direct (sauvegardes en échec, jamais
   sauvegardés, anomalies, sources en erreur, justifications à valider),
-  menu du profil, déconnexion, sélecteur de thème clair/sombre.
+  menu du profil, déconnexion.
+- Mode clair exclusif sur tout le portail et dans l’administration Django.
 - Ressources 100 % locales : Tailwind compilé (`frontend/`), police
   Inter, Chart.js, sprite d'icônes Lucide limité aux icônes utilisées.
   Aucun CDN, aucun emoji.
@@ -70,20 +72,24 @@ NetInsight sont annulés si leur événement ne peut pas être enregistré.
 - Filtres : période (aujourd'hui, 24 h, 7, 30, 90 jours, 12 mois, tout,
   personnalisée), région, site, constructeur, équipement. Les filtres
   sont conservés dans l'URL et transmis aux listes ouvertes depuis les
-  cartes.
+  indicateurs.
 - La période initiale couvre les 30 derniers jours. Le bouton Filtres ouvre
   les sélecteurs du parc. La période porte sur l'activité historique.
   Le parc, les anomalies ouvertes et le dernier résultat des collectes
-  décrivent l'état actuel. Les cartes 24 h et 7 jours gardent leur durée.
+  décrivent l'état actuel. Les indicateurs 24 h et 7 jours gardent leur durée.
 - L'anneau des collectes calcule le taux Oxidized à deux décimales.
   Le graphique des statuts consolidés inclut les non supervisés.
   Les jours ouvrés et les minutes limites des horaires sont pris en
   compte dans les séries horaires et dans le journal.
 - Douze indicateurs cliquables, tous calculés en base (agrégations
   PostgreSQL) : aucun n'est codé en dur.
-  Six cartes précèdent les graphiques et six suivent les quatre lignes
-  d’activité récente. Au-delà de 370 jours d’écart entre les dates,
-  l’histogramme regroupe les changements par mois sans tronquer la série.
+  La ligne principale contient Équipements, Sites, Supervisés, Taux de
+  réussite et Anomalies. Le bouton d’information détaille les réussites
+  et les échecs. Ouvrir l’état sous le titre pour consulter chaque source.
+  La courbe est suivie des derniers changements. Cliquer sur la date pour
+  ouvrir le détail autorisé. Les analyses complémentaires rassemblent
+  les autres séries et indicateurs. Au-delà de 370 jours d’écart entre les dates,
+  la courbe regroupe les changements par mois sans tronquer la série.
 - Cohérence métier :
   - « Dernières collectes réussies / en échec » = dernier résultat des
     sources Oxidized (37 / 2 dans la démonstration) ;
@@ -117,8 +123,8 @@ Un dénominateur nul ne permet pas de calculer un taux.
 
 Les intervalles incluent leur début et excluent leur fin. Le jour local et
 les 24 heures glissantes utilisent des heures civiles, donc jusqu’à 25
-barres avec deux fractions d’heure aux extrémités. Les fenêtres de 7 et
-30 jours sont journalières. Sur 90 jours, chaque barre commence à la date
+points avec deux fractions d’heure aux extrémités. Les fenêtres de 7 et
+30 jours sont journalières. Sur 90 jours, chaque intervalle commence à la date
 affichée et regroupe sept dates locales au maximum. Les 12 mois incluent
 le mois en cours et les onze précédents. Les regroupements suivent
 Africa/Kinshasa. Graphiques et tableaux partagent les mêmes agrégats.
@@ -226,6 +232,40 @@ secrète remplacée par le même masque reste invisible au comparateur.
      base, jeton partagé, aucun port publié) : seul ce service monte le
      dépôt Git ; le service web ne reçoit aucun secret de connecteur.
 6. Aucune restauration vers les équipements n'existe.
+
+## Services clients
+
+Menu Équipements > Services clients (tout le périmètre) et onglet « Services
+clients » de la fiche équipement. Droit requis : `view_config_content`.
+
+- `configurations/services.py` lit les lignes **déjà masquées** : ports,
+  unités, états, VLAN, descriptions et limites de débit. Syntaxes : Junos
+  (hiérarchique et `set`), Cisco IOS / IOS-XE / IOS-XR, Huawei VRP.
+- Description attendue : `{CLIENT |cid=LCD00001234|Mbps=20|loc=SITE|note=DIA}`.
+  Une description libre est listée avec le contrôle « non structurée », sauf
+  si elle contient un mot d'infrastructure (lien, trunk, uplink, core…).
+- Limite : la définition du policer ou de la policy-map prime sur le débit
+  écrit dans son nom. Une limite ambiguë est signalée « Débit illisible ».
+- Contrôles sur les services actifs : CID absent, invalide ou répété, débit
+  vendu absent, limite absente ou différente de plus de 10 %, type ou site
+  absent. Un CID répété peut être légitime (deux extrémités d'un L2VPN).
+- Le comparateur ajoute « Services clients concernés » : service nouveau,
+  retiré, déplacé, désactivé ou réactivé, et valeurs avant / après.
+- Pour Junos hiérarchique et Cisco IOS / IOS-XE, « Ce qui a changé » (`configurations/insights.py`)
+  traduit les écarts : agent du dernier commit, capacités (bande passante,
+  policers), liaisons (métriques IS-IS / OSPF, agrégats, BGP, circuits L2),
+  comptes locaux, TACACS+ / RADIUS, règles de filtrage et matériel. Pour
+  Cisco s'ajoutent AAA, lignes vty, négociation, MTU, et l'indication d'une
+  modification non enregistrée en NVRAM. Le reste
+  est compté par section dans « Autres ».
+- Rien n'est écrit en base. L'analyse reste une heure en mémoire de chaque
+  processus web. La lecture s'arrête après `CONFIG_SEARCH_TIMEOUT` secondes :
+  la page indique les équipements restants, à lire en rechargeant.
+- La recherche passe par POST : aucun nom de client dans les URL. Chaque
+  consultation est journalisée sans nom de client.
+- Limites : « Actif » signifie configuré et non désactivé. Le trafic, les
+  contrats et la facturation ne sont pas mesurés. Les groupes Junos
+  (`apply-groups`) et les systèmes logiques ne sont pas interprétés.
 
 ## Recherche dans les configurations
 

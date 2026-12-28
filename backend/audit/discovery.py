@@ -9,7 +9,7 @@ from configurations.gitreader import GitBlobReader, ReaderError
 from configurations.masking import MAX_BYTES
 from configurations.models import ConfigVersion
 from .headers import PARSERS, SHARED
-from .models import ChangeAttribution as Attribution, CommitObservation, NetworkAccount, Operator
+from .models import HEADER_SOURCES, ChangeAttribution as Attribution, CommitObservation, NetworkAccount, Operator
 
 Level = Attribution.Level
 
@@ -54,8 +54,11 @@ def decide(version, source, header, state, report, dry):
     if current:
         counts["existing"] += 1
     if not dry:
-        CommitObservation.objects.get_or_create(
-            version=version, defaults=dict(source=source, state=state, **(asdict(header) if header else {})))
+        values = dict(source=source, state=state, **(asdict(header) if header else {}))
+        observation, created = CommitObservation.objects.get_or_create(version=version, defaults=values)
+        # Un en-tête auparavant illisible peut le devenir : compléter l'observation.
+        if not created and header and observation.state in ("absent", "invalid", "invalid_previous"):
+            CommitObservation.objects.filter(pk=observation.pk).update(**values)
     if not header or state == "unchanged":
         return
     reliable = state in ("identified", "first")
@@ -85,7 +88,7 @@ def decide(version, source, header, state, report, dry):
         account = NetworkAccount.objects.create(username=name, operator=op)
     Attribution.objects.create(version=version, level=level, source_kind=source, account_name=name,
                                operator_id=account.operator_id if reliable else None,
-                               evidence=["Dernier commit Junos uniquement. Plusieurs commits possibles entre collectes."])
+                               evidence=[f"{HEADER_SOURCES[source]} uniquement. Plusieurs interventions possibles entre collectes."])
 
 
 def analyse(device=None, dry=False, incremental=False):

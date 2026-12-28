@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Services clients{% endblock %}
+{% block content %}
+{% include "components/page_header.html" with title="Services clients" subtitle="Clients, débits et états lus dans la dernière configuration masquée de chaque équipement. Le trafic réel, le contrat et la facturation ne sont pas mesurés." %}
+{% if reader_mode == "disabled" %}
+{% include "configurations/_reader_status.html" %}
+{% else %}
+{% if inventory.pending or inventory.failed %}
+<div class="alert-warning mb-4" role="status">{% icon "triangle-alert" "mt-0.5" %}<span>Liste incomplète.{% if inventory.pending %} {{ inventory.pending|nb }} équipement{{ inventory.pending|pluralize }} non lu{{ inventory.pending|pluralize }} : délai atteint ou lecteur indisponible. Rechargez la page pour poursuivre.{% endif %}{% if inventory.failed %} {{ inventory.failed|nb }} configuration{{ inventory.failed|pluralize }} exclue{{ inventory.failed|pluralize }} : lecture ou masquage impossible.{% endif %}</span></div>
+{% endif %}
+<form method="post" class="card mb-4 flex flex-wrap items-end gap-3 p-4" role="search">{% csrf_token %}
+    <div class="min-w-0 flex-1"><label class="label" for="s-q">Rechercher un service</label><input id="s-q" name="q" type="search" class="input" maxlength="100" required autocomplete="off" placeholder="Client, CID, port, VLAN, site"></div>
+    <button class="btn-primary" type="submit">{% icon "search" %}Rechercher</button>
+    {% if term %}<a class="btn-ghost" href="{% url 'configurations:services' %}">Tous les services</a>{% endif %}
+</form>
+{% if term %}
+<section class="card overflow-hidden" aria-labelledby="t-found">
+    <div class="card-header"><div><h2 id="t-found" class="card-title">{{ found_count|nb }} résultat{{ found_count|pluralize }}</h2>{% if found_count > max_results %}<p class="card-subtitle">Les {{ max_results }} premiers sont affichés : précisez la recherche.</p>{% endif %}</div></div>
+    {% if found %}{% include "configurations/_service_table.html" with rows=found show_device=True %}
+    {% else %}{% include "components/empty.html" with icon="search-x" title="Aucun résultat" text="Aucun service ne correspond à la recherche." %}{% endif %}
+</section>
+{% else %}
+{% if total %}{% include "configurations/_service_filters.html" %}{% endif %}
+<section class="card overflow-hidden" aria-labelledby="t-srv">
+    <div class="card-header"><div><h2 id="t-srv" class="card-title">{{ page_obj.paginator.count|nb }} service{{ page_obj.paginator.count|pluralize }}</h2>
+        <p class="card-subtitle">{{ inventory.devices|nb }} équipement{{ inventory.devices|pluralize }} analysé{{ inventory.devices|pluralize }} · {{ total|nb }} service{{ total|pluralize }} au total, dont {{ active_count|nb }} actif{{ active_count|pluralize }} et {{ check_count|nb }} à vérifier</p></div></div>
+    {% if page_obj.object_list %}{% include "configurations/_service_table.html" with rows=page_obj show_device=True sortable=True %}
+    {% include "components/pagination.html" with noun="services" %}
+    {% elif total %}{% include "components/empty.html" with icon="search-x" title="Aucun résultat" text="Aucun service ne correspond aux filtres." %}
+    {% else %}{% include "components/empty.html" with icon="network" title="Aucun service client reconnu" text="Aucune description de port ne correspond à un client dans les configurations lues." %}{% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

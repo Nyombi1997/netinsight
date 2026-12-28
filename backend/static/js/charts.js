@@ -1,26 +1,19 @@
 // Graphiques NetInsight (Chart.js local). Les spécifications sont produites
 // côté serveur (json_script) : {type, labels, datasets:[{label, data, tone|tones}],
-// horizontal, stacked, links, unit}. Palette validée (clair et sombre).
+// horizontal, stacked, links, unit}. Palette validée.
 (function () {
   "use strict";
   var NI = (window.NI = window.NI || {});
-  var TONES = {
-    light: { primary: "#1456F5", accent: "#BF286A", success: "#16A34A", warning: "#D97706", danger: "#DC2626", neutral: "#94A3B8" },
-    dark: { primary: "#5B8CFF", accent: "#E0518F", success: "#16A34A", warning: "#D97706", danger: "#EF4444", neutral: "#334978" }
-  };
+  var TONES = { primary: "#2455E6", accent: "#BF286A", success: "#16A34A", warning: "#D97706", danger: "#DC2626", neutral: "#94A3B8" };
   var STATUS_TONE = { success: "success", to_verify: "accent", pending: "warning", unreferenced: "primary", failure: "danger", unmonitored: "neutral" };
   var instances = {};
 
-  function isDark() { return document.documentElement.classList.contains("dark"); }
   function tone(name) {
-    var palette = TONES[isDark() ? "dark" : "light"];
     if (name && name.indexOf("status:") === 0) name = STATUS_TONE[name.slice(7)] || "neutral";
-    return palette[name] || palette.primary;
+    return TONES[name] || TONES.primary;
   }
   function inks() {
-    return isDark()
-      ? { text: "#94A3C0", grid: "#1E2B47", surface: "#0E172B", strong: "#E2E8F0" }
-      : { text: "#334978", grid: "#DCE6F5", surface: "#FFFFFF", strong: "#102044" };
+    return { text: "#525866", grid: "#E5E7EB", surface: "#FFFFFF", strong: "#111827" };
   }
   function nf(value) { return new Intl.NumberFormat("fr-FR").format(value); }
 
@@ -30,7 +23,7 @@
 
   function build(canvas, spec) {
     var ink = inks();
-    var type = spec.type === "doughnut" ? "doughnut" : (spec.type || "bar");
+    var type = canvas.dataset.chart === "changes_per_day" ? "line" : spec.type === "doughnut" ? "doughnut" : (spec.type || "bar");
     var datasets = spec.datasets.map(function (d) {
       var colors = d.tones ? d.tones.map(tone) : tone(d.tone || "primary");
       var base = { label: d.label, data: d.data, backgroundColor: colors, borderColor: type === "line" ? colors : ink.surface };
@@ -40,7 +33,7 @@
       } else if (type === "doughnut") {
         Object.assign(base, { borderWidth: 2, hoverOffset: 4 });
       } else if (type === "line") {
-        Object.assign(base, { borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.25, fill: false });
+        Object.assign(base, { borderWidth: 1.7, pointRadius: canvas.dataset.chart === "capacity" && spec.labels.length === 1 ? 4 : 0, pointHoverRadius: 4, tension: 0, fill: false });
       }
       return base;
     });
@@ -52,12 +45,12 @@
         ticks: { color: ink.text, autoSkip: true, maxRotation: 0, padding: 4,
           callback: function (value) { var l = this.getLabelForValue(value); return l && l.length > 22 ? l.slice(0, 21) + "…" : l; } } };
       if (canvas.dataset.chart === "changes_per_day") {
-        valueAxis.title = { display: canvas.parentElement.clientWidth > 540, text: "Nombre de changements", color: ink.strong };
+        catAxis.ticks.maxTicksLimit = canvas.parentElement.clientWidth > 540 ? 8 : 4;
         catAxis.ticks.callback = function (i) {
           var label = this.getLabelForValue(i);
           if (!/^\d{2}\/\d{2}$/.test(label)) return label;
           var parts = label.split("/");
-          return [parts[0], new Date(2000, Number(parts[1])-1, 1).toLocaleString("fr-FR", {month:"short"})];
+          return Number(parts[0]) + " " + new Date(2000, Number(parts[1])-1, 1).toLocaleString("fr-FR", {month:"short"});
         };
       }
       scales = spec.horizontal ? { x: valueAxis, y: catAxis } : { x: catAxis, y: valueAxis };
@@ -83,14 +76,14 @@
       }],
       data: { labels: spec.labels, datasets: datasets },
       options: {
-        responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
+        responsive: true, maintainAspectRatio: false, animation: false,
         indexAxis: spec.horizontal ? "y" : "x",
         cutout: type === "doughnut" ? "68%" : undefined,
         interaction: { mode: type === "doughnut" ? "nearest" : "index", intersect: type === "doughnut" },
         plugins: {
           legend: { onClick: spec.center != null ? function () {} : undefined, display: multi && !spec.hideLegend, position: type === "doughnut" ? "right" : "top", align: "start",
             labels: { color: ink.text, boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: "rectRounded", padding: 12 } },
-          tooltip: { backgroundColor: isDark() ? "#152038" : "#102044", titleColor: "#fff", bodyColor: "#E2E8F0", padding: 10, cornerRadius: 8,
+          tooltip: { backgroundColor: "#FFFFFF", borderColor: "#E5E7EB", borderWidth: 1, titleColor: "#0A0A0B", bodyColor: "#111827", padding: 10, cornerRadius: 8,
             callbacks: { label: function (ctx) { var v = ctx.parsed && typeof ctx.parsed === "object" ? (spec.horizontal ? ctx.parsed.x : ctx.parsed.y) : ctx.parsed; return " " + (type === "doughnut" ? ctx.label : ctx.dataset.label) + " : " + nf(v) + (spec.unit ? " " + spec.unit : ""); } } }
         },
         scales: scales,
@@ -111,7 +104,7 @@
     var body = NI.el("tbody");
     spec.labels.forEach(function (label, i) {
       var row = NI.el("tr", {}, [NI.el("td", { text: label })]);
-      spec.datasets.forEach(function (d) { row.appendChild(NI.el("td", { class: "num", text: nf(d.data[i] || 0) })); });
+      spec.datasets.forEach(function (d) { row.appendChild(NI.el("td", { class: "num", text: d.data[i] == null ? "Non disponible" : nf(d.data[i]) })); });
       body.appendChild(row);
     });
     table.appendChild(body);
@@ -126,7 +119,8 @@
     var tableBox = document.querySelector('[data-chart-table="' + id + '"]');
     canvas._spec = spec;
     if (instances[id]) { instances[id].destroy(); delete instances[id]; }
-    var noData = isEmpty(spec);
+    if (canvas.closest("details:not([open])")) return;
+    var noData = id === "capacity" ? !spec.datasets.some(d => d.data.some(v => v != null)) : isEmpty(spec);
     var legend = box && box.querySelector("[data-outcome-legend]");
     if (legend) {
       legend.replaceChildren();
@@ -173,6 +167,13 @@
     window.Chart.defaults.font.family = '"Inter Variable", Inter, system-ui, sans-serif';
     window.Chart.defaults.font.size = 12;
   }
+  document.querySelectorAll("[data-analysis]").forEach(section => {
+    section.addEventListener("toggle", () => {
+      if (!section.open) return;
+      section.querySelectorAll("canvas[data-chart]").forEach(canvas => {
+        if (canvas._spec) NI.renderChart(canvas.dataset.chart, canvas._spec);
+      });
+    });
+  });
   NI.renderAllCharts();
-  document.addEventListener("ni:theme", NI.renderAllCharts);
 })();

@@ -184,9 +184,7 @@ besoin de Node.js) :
   (nom dans une variable) doit être mentionnée dans un commentaire
   `icon="nom"` pour être incluse. La compilation échoue si un nom
   n'existe pas.
-- Palette : primaire `#1456F5`, titres `#10265F`, fond `#F2F6FC`,
-  succès `#16A34A`, alerte `#D97706`, danger `#DC2626`, accent Liquid
-  `#BF286A` ; mode sombre avec ses propres teintes.
+- Suivre la [palette claire permanente](design-system.md#couleurs).
 - Pas de script en ligne (Content-Security-Policy) : passer les données
   aux scripts par `json_script` ou des attributs `data-*`.
 
@@ -217,3 +215,27 @@ rm -rf backend/var/demo        # dépôt Git de démonstration (facultatif)
   `LOCAL_UID`/`LOCAL_GID` dans `.env.local`.
 - **Avertissement `axes.W006`** : le verrouillage se fait par
   identifiant seul (choix actuel, voir les points ouverts du README).
+
+## Interface v0.4.0
+
+Lire le [système graphique](design-system.md). Modifier les sources de
+`frontend/src/app.css`, la configuration Tailwind et les gabarits ou
+scripts concernés. Lancer `./scripts/build-assets.sh` puis vérifier les
+fichiers générés de `backend/static/`. Avec `./scripts/dev.sh`, ouvrir
+[le portail local](http://127.0.0.1:8095/). Utiliser la démonstration déjà
+présente. Conserver les noms des ressources dans les appels au tag
+`asset`. Après compilation, recharger normalement et vérifier la nouvelle
+valeur de `?v=` pour la ressource modifiée.
+
+Configurer le navigateur en mode sombre et enregistrer `ni-theme=dark`
+et `theme=dark` dans localStorage. Recharger et vérifier le rendu clair,
+le retrait des deux clés et la conservation de `ni-compact`.
+Tester les trois profils, la touche Échap, Ctrl + K,
+le focus après fermeture, le filtre de période et le retour sur une URL
+filtrée. Contrôler la largeur du document à 360, 390, 768, 1024, 1366,
+1440, 1600 et 1920 px. Pour le comparateur, vérifier les signes + et −,
+la recherche et la navigation dans les deux modes. Les captures partagées
+doivent exclure toute identité personnelle et toute donnée réelle.
+
+Terminer avec `./scripts/test.sh`, `python3 scripts/tests/deploy.py`
+et `git diff --check`. Les simulations utilisent des doubles locaux.

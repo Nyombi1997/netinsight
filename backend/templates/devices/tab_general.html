@@ -13,7 +13,7 @@
 </div></section>
 <section class="card mb-4 p-4"><form class="flex flex-wrap items-center gap-3" method="get"><label class="card-title" for="event">Chronologie · 50 derniers événements</label>
 <select class="select max-w-64" name="evenement" id="event"><option value="">Tous</option>{% for key,label in event_choices %}<option value="{{ key }}" {% if request.GET.evenement == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="btn-secondary">Filtrer</button></form>
-<ol class="mt-3 max-h-52 overflow-auto text-sm">{% for date,label,origin in timeline %}<li class="ml-2 border-l-2 border-primary py-2 pl-3"><time class="tabular-nums">{{ date|dt:"s" }}</time> · <strong>{{ label }}</strong> · {{ origin }}</li>{% empty %}<li>Aucun événement disponible.</li>{% endfor %}</ol></section>
+<ol class="mt-3 max-h-52 overflow-auto text-sm">{% for date,label,origin in timeline %}<li class="ml-2 border-l-2 border-line py-2 pl-3"><time class="tabular-nums">{{ date|dt:"s" }}</time> · <strong>{{ label }}</strong> · {{ origin }}</li>{% empty %}<li>Aucun événement disponible.</li>{% endfor %}</ol></section>
 <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
     <section class="card xl:col-span-2" aria-labelledby="t-infos">
         <div class="card-header"><h2 id="t-infos" class="card-title">Informations techniques</h2></div>
@@ -48,11 +48,11 @@
             <li class="flex items-center justify-between"><span class="flex items-center gap-2">{% icon "hard-drive-download" %}Oxidized</span>{% if device.in_oxidized %}<span class="badge-success">Supervisé</span>{% else %}<span class="badge-neutral">Non supervisé</span>{% endif %}</li>
             <li class="flex items-center justify-between"><span class="flex items-center gap-2">{% icon "git-branch" %}Git</span>{% if device.in_git %}<span class="badge-success">Configuration présente</span>{% else %}<span class="badge-neutral">Aucune configuration courante</span>{% endif %}</li>
             <li class="flex items-center justify-between"><span class="flex items-center gap-2">{% icon "triangle-alert" %}Anomalies ouvertes</span><a class="font-semibold {% if open_anomalies %}text-warning{% endif %}" href="{% url 'devices:tab' device.pk 'anomalies' %}">{{ open_anomalies }}</a></li>
-            {% for n in nodes %}<li class="rounded-lg bg-slate-50 p-3 text-xs dark:bg-night-800"><p class="font-medium">Source Oxidized : {{ n.full_name }}</p><p class="text-ink-muted dark:text-night-400">Correspondance : {{ n.match.get_status_display }} ({{ n.match.get_method_display|lower }}){% if not n.match.is_active %} · historique{% endif %}</p></li>{% endfor %}
+            {% for n in nodes %}<li class="rounded-lg bg-slate-50 p-3 text-xs"><p class="font-medium">Source Oxidized : {{ n.full_name }}</p><p class="text-ink-muted">Correspondance : {{ n.match.get_status_display }} ({{ n.match.get_method_display|lower }}){% if not n.match.is_active %} · historique{% endif %}</p></li>{% endfor %}
         </ul>
         {% if latest_version %}
-        <div class="border-t border-line p-5 text-sm dark:border-night-700">
-            <p class="text-xs text-ink-muted dark:text-night-400">Dernière version</p>
+        <div class="border-t border-line p-5 text-sm">
+            <p class="text-xs text-ink-muted">Dernière version</p>
             <p class="mt-1 font-medium">{{ latest_version.committed_at|dt:"s" }} · <span class="mono">{{ latest_version.short_hash }}</span></p>
             <div class="mt-3 flex flex-wrap gap-2">
                 {% if perms.configurations.view_config_content %}<a class="btn-secondary btn-sm" href="{% url 'devices:tab' device.pk 'configuration' %}">{% icon "file-code" %}Configuration</a>{% endif %}

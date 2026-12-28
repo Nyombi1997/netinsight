@@ -1,0 +1,14 @@
+{% if client_card %}
+<section class="my-4"><h2 class="card-title">{{ client_card.0.name }} · Services et équipements · 50 dernières observations au maximum</h2>
+<div class="table-wrap"><table class="table"><thead><tr><th>Service</th><th>Site</th><th>Équipement</th><th>Interface</th><th>Entrée</th><th>Sortie</th><th>Référence</th><th>Dernière observation</th><th>Anomalie</th></tr></thead>
+<tbody>{% for p in client_card %}<tr><td><a class="text-primary" href="{% qs service=p.service %}">{{ p.service }}</a></td>
+<td>{{ p.device.site|default:"Zone non identifiée" }}</td><td>{{ p.device.name }}</td><td>{{ p.interface }}</td>
+<td>{{ p.inbound }}</td><td>{{ p.outbound }}</td><td>{{ p.confirmed }}</td><td>{{ p.at|dt }}</td><td>{{ p.issue|default:"—" }}</td></tr>{% endfor %}</tbody></table></div></section>
+{% endif %}
+{% if breakdown %}
+<section class="my-4"><h2 class="card-title">{{ title }} · 100 premiers groupes au maximum</h2>
+{% if perms.capacities.export %}<a class="btn-secondary" href="{% qs groupes=1 format='csv' %}">Tous les groupes · CSV</a>
+<a class="btn-secondary" href="{% qs groupes=1 format='xlsx' %}">Excel</a>{% endif %}
+<div class="table-wrap"><table class="table"><thead><tr>{% for label in group_headers %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row,url in breakdown %}<tr>{% for val in row %}<td>{% if forloop.first %}<a class="text-primary" href="{{ url }}">{{ val }}</a>{% else %}{{ val }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></section>
+{% endif %}

@@ -5,7 +5,7 @@
     <div class="card-header"><div><h2 id="t-ver" class="card-title">Historique des versions</h2><p class="card-subtitle">{{ page_obj.paginator.count|nb }} version{{ page_obj.paginator.count|pluralize }} · {{ commit_count|nb }} commit{{ commit_count|pluralize }} Git distinct{{ commit_count|pluralize }}</p></div></div>
     {% if page_obj.object_list %}
     <form method="get" action="{% url 'devices:tab' device.pk 'comparaison' %}" data-version-picker>
-    {% if can_compare %}<div class="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3 text-sm dark:border-night-700"><span class="text-ink-muted">Sélectionnez une version « De » et une version « À » puis comparez.</span><button class="btn-primary btn-sm ml-auto" type="submit">{% icon "git-compare" %}Comparer la sélection</button></div>{% endif %}
+    {% if can_compare %}<div class="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3 text-sm"><span class="text-ink-muted">Sélectionnez une version « De » et une version « À » puis comparez.</span><button class="btn-primary btn-sm ml-auto" type="submit">{% icon "git-compare" %}Comparer la sélection</button></div>{% endif %}
     <div class="table-wrap"><table class="table">
         <thead><tr>{% if can_compare %}<th scope="col" class="w-12 text-center">De</th><th scope="col" class="w-12 text-center">À</th>{% endif %}<th scope="col">Date de détection</th><th scope="col">Type</th><th scope="col" class="num">Ajouts</th><th scope="col" class="num">Suppr.</th><th scope="col">Commit</th><th scope="col">Fichier</th><th scope="col">Intervenant</th><th scope="col">Justification</th><th scope="col" class="text-right">Actions</th></tr></thead>
         <tbody>{% for v in page_obj %}

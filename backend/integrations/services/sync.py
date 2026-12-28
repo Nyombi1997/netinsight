@@ -202,7 +202,8 @@ def _run_step(run, source, connectors, full):
             report.updated, report.unchanged = stats.updated, stats.unchanged
             report.details = stats.details
             report.anomalies = len(anomalies)
-            _update_state(source, started, ok=True)
+            _update_state(source, started, ok=stats.details.get("reponse_complete", True),
+                          error="Collecte incomplète.")
         except Exception as exc:  # une source ne doit jamais bloquer les autres
             if isinstance(exc, IntegrationError):
                 message = sanitize_error(exc)
@@ -311,6 +312,15 @@ def run_sync(connectors, sources=None, full=False, dry_run=False, trigger=SyncRu
                         logger.warning("Versions non analysées : %d", result["errors"])
                 except Exception:
                     logger.warning("Analyse des en-têtes interrompue, reprise au prochain passage.")
+                try:
+                    from capacities.engine import run as capacities_run
+                    from configurations.reader import LocalReader
+                    reader = LocalReader(settings.OXIDIZED_GIT_PATH)
+                    result = capacities_run(seconds=20, reader=lambda v: reader.read(v.commit.hash, v.config_file.path))
+                    if any(k.startswith("erreurs") for k in result):
+                        logger.warning("Analyse partielle des capacités.")
+                except Exception:
+                    logger.warning("Analyse des capacités reportée.")
             if report.totals()["created"]:
                 refresh_statistics()
             return report

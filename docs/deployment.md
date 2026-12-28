@@ -31,10 +31,7 @@ ci-dessous, sans `--resume`. Le script créera un autre point avant la fusion.
 Aucune restauration de base n’est indiquée par les seuls constats rapportés.
 
 Le script exige les ressources compilées et le verrou Python dans
-la révision cible. Si sync ou config-reader tourne, la mise à jour
-est bloquée avant la sauvegarde. Prévoir une fenêtre approuvée pour
-coordonner ces services, éviter des écritures concurrentes et relancer
-uniquement les profils précédemment autorisés avec la même image.
+la révision cible. La simulation recense les services actifs du projet Compose, sans les conteneurs ponctuels. Le script met à jour seulement le web et les services optionnels déjà actifs. Un changement de la liste après inspection interrompt l’opération. L’image active de chacun est conservée par tag dans le point de restauration. Le service sync garde son état réel SYNC_ENABLED, y compris si le conteneur tournait avec la boucle désactivée.
 Conserver le fichier distant, compléter manuellement les paramètres
 manquants sans exporter sa valeur. Le nouveau réseau reader est interne.
 La création ou modification de réseaux exige une validation préalable.
@@ -119,8 +116,8 @@ antérieur à la première fusion pour retrouver un ensemble cohérent.
 5. Exécuter les contrôles Django et collecter les fichiers statiques.
 6. Enregistrer le plan, appliquer les migrations, vérifier leur état
    et refuser les données fictives.
-7. Démarrer uniquement web avec `--no-deps --wait` (120 secondes).
-8. Tester les routes depuis web, les deux conteneurs et leurs sondes,
+7. Démarrer web avec `--no-deps --wait` (120 secondes). Mettre à jour config-reader puis sync uniquement s’ils figuraient dans le relevé initial et tournent toujours. Si sync est actif, une connexion indépendante garde les verrous PostgreSQL sync_network et capacities depuis la sauvegarde de base jusqu’à la fin des recréations. Un verrou déjà occupé empêche la migration. Attendre la fin du travail avant une autre simulation.
+8. Contrôler les images et les états des services optionnels, la sonde du lecteur et les migrations dans sync. Répéter ces contrôles à l’étape 9. Tester les routes depuis web, les deux conteneurs et leurs sondes,
    l’image active, PostgreSQL, les migrations et les réponses HTTP
    publiées. Écrire `deployed_ok` avec le SHA complet et un saut de ligne.
 9. Dans un nouveau processus SSH, contrôler le marqueur exact du point
@@ -140,11 +137,11 @@ ni nettoyage de volumes ou d’images, ni commande sur NetBox ou Oxidized.
 `docker-compose.yml` déclare un service `sync` (`config-portal-sync`) :
 
 - profil Compose `sync` : il n'est démarré ni par `docker compose up -d`
-  ni par `scripts/deploy.sh` (qui ne recrée que `web`) ;
+  ni par `scripts/deploy.sh` si le service était arrêté ;
 - `SYNC_ENABLED=false` par défaut : même démarré, il ne contacte aucune
   source ;
 - même image que `web`, commande `python manage.py sync_scheduler`
-  (toutes les `SYNC_INTERVAL_MINUTES`, verrou PostgreSQL contre les
+  (échéances distinctes par source, verrou PostgreSQL contre les
   chevauchements) ; le service web ne dépend pas de lui ;
 - seul service à recevoir `NETBOX_TOKEN` et les URL d'intégration ;
 - dépôt Git Oxidized monté **en lecture seule** :
@@ -157,27 +154,42 @@ ni nettoyage de volumes ou d’images, ni commande sur NetBox ou Oxidized.
 Ce déploiement modifie `docker-compose.yml` : `--allow-compose-change`
 est requis, après examen local du différentiel.
 
-### Activation (sur demande explicite uniquement)
+### Activation et contrôle de la synchronisation continue
 
-1. Compléter `.env` sur la VM (variables de `.env.example`) :
-   `NETBOX_URL`, `NETBOX_TOKEN` (jeton en lecture seule), `OXIDIZED_URL`,
-   `OXIDIZED_GIT_HOST_PATH`. Ne jamais afficher `.env` ni exécuter
-   `docker compose config` sans `--quiet`.
-2. Vérifier que l'utilisateur du conteneur (UID 10001) peut **lire** le
-   dépôt (droit de lecture minimal préalablement validé).
-3. Simulation, sans écriture :
-   ```bash
-   docker compose --profile sync run --rm sync python manage.py sync_network --dry-run
-   ```
-4. Si le rapport est cohérent, première synchronisation réelle manuelle :
-   ```bash
-   docker compose --profile sync run --rm sync python manage.py sync_network
-   ```
-5. Puis activation de la boucle : `SYNC_ENABLED=true` dans `.env` et
-   `docker compose --profile sync up -d sync`.
+Procédure de production à exécuter uniquement après autorisation, validation locale et déploiement de la version cible via le script prévu. Aucun accès à la VM n’est nécessaire pour les simulations unitaires locales. Le véritable `./scripts/deploy.sh --dry-run` utilise SSH.
 
-Désactivation : `docker compose --profile sync stop sync` (les données
-importées sont conservées). `seed_demo` est refusé en production.
+1. Dans `/home/oxidized/config-portal` sur la VM, renseigner les valeurs autorisées de NETBOX_URL, NETBOX_TOKEN en lecture seule, OXIDIZED_URL, OXIDIZED_GIT_HOST_PATH. Vérifier la lecture du dépôt pour l’UID 10001. Conserver le montage en lecture seule. Ne jamais afficher le fichier .env. Utiliser un éditeur local protégé pour définir les lignes suivantes.
+
+```dotenv
+SYNC_ENABLED=false
+NETBOX_SYNC_INTERVAL_SECONDS=600
+OXIDIZED_SYNC_INTERVAL_SECONDS=120
+GIT_SYNC_INTERVAL_SECONDS=120
+```
+
+2. Vérifier le modèle Compose, l’image déjà déployée et la connexion aux sources en simulation. Ne pas lancer la commande ponctuelle si une synchronisation est déjà en cours.
+
+```bash
+cd /home/oxidized/config-portal
+docker compose --profile sync --profile reader config --quiet
+docker compose exec -T web python manage.py migrate --check
+docker compose --profile sync run --rm --no-deps -T sync python manage.py check_portal_data
+docker compose --profile sync run --rm --no-deps -T sync python manage.py sync_network --dry-run
+```
+
+3. Après examen du rapport et autorisation d’activation, passer uniquement SYNC_ENABLED à true dans .env. Appliquer les paramètres aux deux processus pendant une fenêtre approuvée. La recréation éventuelle du web affecte temporairement sa disponibilité. Cette activation explicite est distincte du déploiement de code. Le profil reader est indépendant.
+
+```bash
+docker compose --profile sync config --quiet
+docker compose --profile sync up -d --no-build --no-deps --wait --wait-timeout 120 web sync
+docker compose --profile sync ps web sync
+docker compose --profile sync exec -T sync python manage.py shell -c 'from django.conf import settings as s; print(s.SYNC_ENABLED, s.NETBOX_SYNC_INTERVAL_SECONDS, s.OXIDIZED_SYNC_INTERVAL_SECONDS, s.GIT_SYNC_INTERVAL_SECONDS)'
+docker compose exec -T web python manage.py shell -c 'from integrations.models import SourceState, SyncRun; print(list(SourceState.objects.values_list("source","last_status","last_attempt_at","last_success_at"))); print(list(SyncRun.objects.values_list("started_at","sources","status").order_by("-started_at")[:8]))'
+```
+
+4. Répéter la dernière commande après deux puis dix minutes, sans navigateur ouvert. Vérifier le passage Oxidized et Git, puis le cycle complet. Ne jamais utiliser `docker compose config` sans `--quiet`. En cas de désactivation explicitement demandée, remettre SYNC_ENABLED à false puis appliquer la commande de l’étape 3 uniquement aux services déjà en cours. Ne jamais lancer un profil arrêté pour le désactiver.
+
+Pour un retour arrière, contrôler les fichiers optional, sync_enabled, previous_image_sync et previous_image_config-reader du point, selon les services alors actifs. Ne jamais copier l’image d’un autre service par hypothèse. Les tags individuels ont la forme config-portal-web:predeploy-<TS>-<service>. Restaurer les images et l’état du planificateur uniquement après validation de compatibilité du schéma, avec une surcharge Compose dédiée par service si les images différaient. La procédure de retour manuel ci-dessous reste applicable.
 
 ## Version 0.3.0 : points spécifiques
 

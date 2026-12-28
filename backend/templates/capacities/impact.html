@@ -1,0 +1,5 @@
+{% if capacity.affected %}<section class="p-4 text-sm"><h2 class="card-title">Capacités · {{ capacity.affected }} observation(s)</h2>
+<p>Ajouté {{ capacity.added }} · Retiré {{ capacity.removed }} · Variation nette {{ capacity.net }}</p>
+{% if operator %}<p>{{ capacity.count }} intervention(s) confirmée(s) · {{ capacity.clients }} client(s) · {{ capacity.devices }} équipement(s) · {{ capacity.regions }} région(s) · {{ capacity.unreviewed }} sans justification</p>
+<p>Activations {{ capacity.Activation }} · Augmentations {{ capacity.Augmentation }} · Diminutions {{ capacity.Diminution }} · Suppressions {{ capacity.Suppression }}</p>{% else %}
+{% for p in capacity.rows %}<p>{% if perms.capacities.identities %}{{ p.name }} {{ p.service }}{% endif %} {{ p.interface }} · {{ p.operation }} · {{ p.rates.0 }} → {{ p.rates.1 }} · {{ p.rates.2 }} ({{ p.ratio }}) · {{ p.previous_policy }} → {{ p.policy }}</p>{% endfor %}{% endif %}</section>{% endif %}

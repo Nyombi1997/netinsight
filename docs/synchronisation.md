@@ -29,7 +29,7 @@ python manage.py sync_network                     # toutes les sources
 python manage.py sync_network --dry-run           # simulation, aucune écriture
 python manage.py sync_network --source netbox     # une source (option répétable)
 python manage.py sync_network --source git --full # réimport complet de l'historique Git
-python manage.py sync_scheduler                   # boucle toutes les SYNC_INTERVAL_MINUTES
+python manage.py sync_scheduler                   # boucle à échéances indépendantes
 python manage.py sync_scheduler --once            # une seule itération
 ```
 
@@ -253,7 +253,10 @@ historique réécrit.
 | `OXIDIZED_GIT_REF` | HEAD | Référence suivie |
 | `GIT_COMMAND_TIMEOUT` | 120 | Délai maximum d'une commande Git (s) |
 | `SYNC_ENABLED` | false | Active la boucle `sync_scheduler` |
-| `SYNC_INTERVAL_MINUTES` | 10 | Intervalle |
+| `SYNC_INTERVAL_MINUTES` | 10 | Repli commun si explicitement présent |
+| `NETBOX_SYNC_INTERVAL_SECONDS` | 600 | Métadonnées |
+| `OXIDIZED_SYNC_INTERVAL_SECONDS` | 120 | Résultats des collectes |
+| `GIT_SYNC_INTERVAL_SECONDS` | 120 | Historique incrémental |
 | `SYNC_MAX_REMOVAL_RATIO` | 0.2 | Part maximale d'objets pouvant disparaître en une fois |
 | `SYNC_LOG_LEVEL` | INFO | Niveau du journal `integrations` |
 
@@ -310,3 +313,22 @@ l’historique et conserve les décisions existantes. Une synchronisation Git
 réussie suivie d’un rapprochement réussi traite les versions sans observation,
 y compris un éventuel retard historique. Les lectures Git en erreur restent
 éligibles au prochain passage. Aucun appel réseau supplémentaire.
+
+## Capacités
+
+Après le succès des étapes Git et rapprochement, dans la branche réelle hors démonstration utilisant OXIDIZED_GIT_PATH, le moteur lance l’analyse des versions non traitées. Le budget de 20 secondes est vérifié entre versions. Le lecteur sécurisé existant conserve ses limites propres. Le cycle ne relit pas les scans terminés. Un verrou consultatif PostgreSQL nommé capacities sérialise les analyses. La synchronisation reste disponible si cette étape échoue.
+
+Une erreur de lecture suspend cet équipement pour le reste du passage et laisse les autres progresser. Le prochain passage reprend les versions sans scan. La base conserve le dernier état analysable en cas d’indisponibilité du lecteur. Un fichier binaire, supprimé ou incompréhensible donne un avertissement. Une réécriture Git, un import ancien ou une modification des validations exige une reconstruction complète pour réaligner les mouvements.
+
+Le navigateur ne déclenche aucune synchronisation. Il actualise le panneau des capacités toutes les 30 secondes quand la page est visible, sans prolonger la session. Les filtres, le graphique, la page et le défilement horizontal du tableau sont conservés. Voir les [commandes](capacities.md).
+
+
+## Échéances indépendantes
+
+Chaque valeur en secondes a priorité. Si elle est vide, une ancienne valeur explicite SYNC_INTERVAL_MINUTES continue de s’appliquer à cette source. En l’absence des deux, le défaut de la source s’applique. Un ancien fichier contenant uniquement SYNC_INTERVAL_MINUTES=10 conserve donc ses trois cycles de dix minutes. Les exemples fournissent les trois réglages recommandés.
+
+Le premier cycle traite les trois sources. Ensuite l’horloge monotone détermine les sources échues. Une seule exécution séquentielle les groupe puis effectue le rapprochement. Un traitement lent peut retarder une échéance. Aucune exécution parallèle et aucune file de rattrapage par intervalle manqué. Le verrou PostgreSQL sync_network est partagé avec la commande manuelle. Une contention ou exception de boucle entraîne une nouvelle tentative après au plus dix secondes. L’échec isolé d’une source conserve ses données valides et la source est retentée à sa prochaine échéance. Après arrêt brutal, le prochain détenteur du verrou identifie les exécutions interrompues.
+
+NetBox contrôle la pagination, les doublons, les compteurs et les identifiants. Les réponses Oxidized mal formées, vides ou avec des noms absents ou répétés ne permettent pas de marquer un nœud absent. Une liste valide mais tronquée sans métadonnée de comptage ne peut pas toujours être distinguée d’un retrait légitime. Le seuil de protection reste actif. Les fichiers Git restent en lecture seule. Le worker lit les versions depuis son propre montage via LocalReader et read_masked, sans imposer le démarrage du service de lecture web.
+
+Le tableau de bord signale une source obsolète au-delà de deux intervalles sans réussite. Les trois heures sont celles des derniers succès connus. Une absence de succès ou un échec indique des données partielles. La mention désactivée dépend de la configuration du web. Elle suppose que les paramètres web et sync ont été appliqués ensemble. La connexion interrompue indique un échec de communication entre navigateur et portail.

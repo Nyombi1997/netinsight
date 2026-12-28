@@ -1,0 +1,13 @@
+# Formats de capacité
+
+Le module lit les lignes masquées et réutilise la pile d’indentation de configurations.services. L’extraction passe d’abord par les définitions et les rattachements puis résout les références. Une modification de politique est ainsi visible sur chaque interface même lorsque leurs lignes restent identiques. Les essais utilisent des textes fictifs, sans certification d’une plateforme ni d’une version logicielle.
+
+| Famille | Sous-ensemble lu | Précautions |
+| --- | --- | --- |
+| Cisco IOS et IOS-XE | interface, description, shutdown, channel-group, bandwidth administratif, encapsulation dot1q, service instance N ethernet, service-policy input/output, policy-map, class class-default, shape average N et police [cir] N [pir N] | N en bps pour les limites simples. Les classes multiples ou nommées, enfants service-policy et pourcentages restent à vérifier. |
+| Junos | directives set ou blocs indentés, interfaces et unit, vlan-id, disable, family inet policer input/output, input-policer, output-policer, firewall policer if-exceeding bandwidth-limit, lien de filtre simple vers un policer, shaping-rate | bps et suffixes décimaux. Pas d’expansion apply-groups, de calcul de forwarding-class ni de simulation des conditions de filtre. |
+| Huawei VRP | interface, vlan-type dot1q, qos car inbound/outbound cir N [pir N], traffic-policy vers classifier et behavior simple avec car cir | kbit/s sur ce sous-ensemble. Les profils et les sélecteurs complexes ne sont pas résolus. |
+
+Références de lecture pour les unités et le contexte de ces sous-ensembles : [Cisco IOS XE, QoS](https://spg.xgslb-v3.cisco.com/c/en/us/td/docs/routers/ios-xe/quality-of-service/quality-of-service.pdf#page=82), [Juniper, bandwidth-limit](https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/bandwidth-limit-firewall-filter-ex-series.html), [Huawei, exemple CAR en kbit/s](https://info.support.huawei.com/network/ptmngsys/Web/tsrev_ar/en/content/ar/03_edesk_internet_slow/edesk_internet_slow_edesk004.html). L’exemple Huawei avec sélection d’adresses sert uniquement à vérifier l’unité. Le format complet de chaque équipement reste à valider.
+
+Une limite représente une valeur configurée. Les actions de dépassement du policer, la portée effective des classes, les ressources partagées et les conditions de trafic nécessitent une validation réseau. Un nom évocateur dépourvu de définition ne fournit aucune valeur. Les collisions de syntaxes entre systèmes restent possibles. Ne pas activer de référence commerciale sur un format non vérifié. IOS-XR, NX-OS, ASA et RouterOS n’ont pas de prise en charge validée.

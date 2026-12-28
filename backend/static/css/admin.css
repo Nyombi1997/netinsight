@@ -1,0 +1,44 @@
+@font-face {
+  font-family: Inter;
+  src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: only light;
+  background: #fff;
+  --font-family-primary: Inter, system-ui, sans-serif;
+  --body-bg: #fff;
+  --body-fg: #111827;
+  --body-quiet-color: #525866;
+  --body-loud-color: #0a0a0b;
+  --hairline-color: #e5e7eb;
+  --border-color: #e5e7eb;
+  --darkened-bg: #f9fafb;
+  --selected-bg: #f3f4f6;
+  --selected-row: #e9ebef;
+  --header-bg: #fff;
+  --header-color: #111827;
+  --header-branding-color: #0a0a0b;
+  --header-link-color: #2455e6;
+  --breadcrumbs-bg: #f9fafb;
+  --breadcrumbs-fg: #525866;
+  --breadcrumbs-link-fg: #2455e6;
+  --accent: #2455e6;
+  --primary: #f3f4f6;
+  --primary-fg: #111827;
+  --link-fg: #2455e6;
+  --link-hover-color: #0d39a6;
+  --button-bg: #2455e6;
+  --default-button-bg: #2455e6;
+  --button-fg: #fff;
+  --button-hover-bg: #0d39a6;
+  --default-button-hover-bg: #0d39a6;
+}
+
+#nav-sidebar, #nav-sidebar .module { background: #f7f8fa }
+#container :focus-visible { outline: 2px solid #2455e6; outline-offset: 2px }
+body.login #container, #container .submit-row { box-shadow: none }
+#container #changelist :is(input, button) { box-shadow: none }
+html body.login { background: #fff }

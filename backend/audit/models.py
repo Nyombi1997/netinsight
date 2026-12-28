@@ -25,6 +25,9 @@ from configurations.models import ConfigVersion
 from core.models import WEEKDAYS, parse_days
 from devices.models import Device, Region, Site
 
+# Sources lues dans l'en-tête de la configuration elle-même.
+HEADER_SOURCES = {"junos": "Dernier commit Junos", "cisco": "Dernière modification Cisco"}
+
 
 class ImmutableRecordError(Exception):
     pass
@@ -231,7 +234,7 @@ class ChangeAttribution(models.Model):
     operator = models.ForeignKey(Operator, verbose_name="intervenant", null=True, blank=True,
                                  on_delete=models.SET_NULL, related_name="attributions")
     account_name = models.CharField("compte réseau", max_length=150, blank=True)
-    source_kind = models.CharField("source", max_length=20, choices=LogSource.Kind.choices + [("junos", "Dernier commit Junos")], blank=True)
+    source_kind = models.CharField("source", max_length=20, choices=LogSource.Kind.choices + list(HEADER_SOURCES.items()), blank=True)
     evidence = models.JSONField("éléments de justification", default=list, blank=True)
     events = models.ManyToManyField(DeviceAccessEvent, verbose_name="événements", blank=True,
                                     related_name="attributions")
@@ -388,6 +391,10 @@ class MaintenanceWindow(models.Model):
 
 class CommitObservation(models.Model):
     """Preuve indépendante de la décision humaine, une lecture par version."""
+
+    @property
+    def label(self):
+        return HEADER_SOURCES.get(self.source, "En-tête de l’équipement")
 
     version = models.OneToOneField(ConfigVersion, on_delete=models.CASCADE, related_name="observation")
     source = models.CharField(max_length=20, default="junos")

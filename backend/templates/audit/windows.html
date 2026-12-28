@@ -5,7 +5,7 @@
     <div><h1 class="text-2xl font-bold tracking-tight lg:text-[28px]">Fenêtres de maintenance</h1><p class="mt-1 text-sm text-ink-muted">Plages autorisées par région, par site ou pour tout le parc (heures Africa/Kinshasa). Utilisées pour qualifier les changements détectés hors fenêtre.</p></div>
     {% if perms.audit.add_maintenancewindow %}<a class="btn-primary" href="{% url 'audit:window_add' %}">{% icon "plus" %}Nouvelle fenêtre</a>{% endif %}
 </div>
-<div class="card overflow-hidden">
+<div data-live class="card overflow-hidden">
 {% if windows %}
 <div class="table-wrap"><table class="table" data-local-table>
     <thead><tr><th scope="col">Nom</th><th scope="col">Portée</th><th scope="col">Jours</th><th scope="col">Horaire</th><th scope="col">Validité</th><th scope="col">État</th>{% if can_edit %}<th scope="col" class="text-right">Actions</th>{% endif %}</tr></thead>

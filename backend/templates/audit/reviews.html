@@ -2,9 +2,9 @@
 {% block title %}Changements à justifier{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Changements à justifier" subtitle="Suivi de conformité des interventions : justification, référence de ticket, validation par un utilisateur habilité et historique des statuts." %}
-<div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+<div data-live class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
     {% for key, label in review_filters %}
-    <a href="{% qs justification=key %}" class="kpi {% if current == key %}ring-2 ring-primary{% endif %}" {% if current == key %}aria-current="true"{% endif %}>
+    <a href="{% qs justification=key %}" class="kpi {% if current == key %}bg-slate-100{% endif %}" {% if current == key %}aria-current="true"{% endif %}>
         <span class="kpi-label">{% badge "review" key "" %}</span>
         <span class="kpi-value">{{ counts|get_item:key|nb }}</span><span class="kpi-sub">{{ period.label }}</span>
     </a>
@@ -21,7 +21,7 @@
     <div><label class="label" for="f-q">Recherche</label><input id="f-q" name="q" type="search" class="input" maxlength="100" placeholder="Équipement, ticket, hash" value="{{ request.GET.q|default:'' }}"></div>
     <button class="btn-primary" type="submit">{% icon "filter" %}Filtrer</button><a class="btn-ghost" href="{% url 'audit:reviews' %}">Réinitialiser</a>
 </form>
-<div class="card overflow-hidden">
+<div data-live class="card overflow-hidden">
 {% if page_obj.object_list %}
 <div class="table-wrap"><table class="table">
     <thead><tr>{% sort_th "date" "Détection" %}{% sort_th "equipement" "Équipement" %}<th scope="col">Site / région</th><th scope="col" class="num">Lignes</th><th scope="col">Intervenant</th><th scope="col">Ticket</th><th scope="col">Statut</th><th scope="col">Déclarant</th><th scope="col" class="text-right">Action</th></tr></thead>

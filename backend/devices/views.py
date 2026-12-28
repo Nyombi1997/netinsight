@@ -136,6 +136,7 @@ def device_export(request):
 TABS = [
     ("general", "Vue générale", "layout-grid", "devices.view_device"),
     ("configuration", "Configuration actuelle", "file-code", "configurations.view_config_content"),
+    ("services", "Services clients", "network", "configurations.view_config_content"),
     ("versions", "Historique des versions", "history", "configurations.view_config_content"),
     ("comparaison", "Comparaison", "git-compare", "configurations.compare_versions"),
     ("sauvegardes", "Sauvegardes", "hard-drive-download", "integrations.view_collectionresult"),
@@ -205,7 +206,7 @@ def device_detail(request, pk, tab="general"):
     context = {"device": device, "tabs": tabs, "tab": tab,
                "logging_sources": LogSource.objects.filter(is_enabled=True).exists()}
 
-    if tab in ("configuration", "versions", "comparaison"):
+    if tab in ("configuration", "services", "versions", "comparaison"):
         from configurations import views as config_views
 
         return config_views.device_tab(request, device, tab, context)

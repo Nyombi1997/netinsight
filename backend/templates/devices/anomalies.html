@@ -3,7 +3,7 @@
 {% block content %}
 {% include "components/page_header.html" with title="Anomalies" subtitle="Anomalies détectées par la synchronisation et le rapprochement des sources. Elles se résolvent automatiquement lorsque la situation est corrigée dans la source." %}
 {% if kind_counts %}
-<div class="mb-4 flex flex-wrap gap-2">{% for k, label, n in kind_counts %}<a href="{% querystring type=k page=None etat="ouvertes" %}" class="badge-neutral hover:ring-primary/40">{{ label }} <span class="font-semibold">{{ n }}</span></a>{% endfor %}</div>
+<div class="mb-4 flex flex-wrap gap-2">{% for k, label, n in kind_counts %}<a href="{% querystring type=k page=None etat="ouvertes" %}" class="badge-neutral hover:underline">{{ label }} <span class="font-semibold">{{ n }}</span></a>{% endfor %}</div>
 {% endif %}
 <form method="get" class="card mb-4 flex flex-wrap items-end gap-3 p-4">
     {% for key, value in request.GET.items %}{% if key == "region" or key == "site" or key == "constructeur" or key == "equipement" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}

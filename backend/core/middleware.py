@@ -10,9 +10,8 @@ class PortalSessionMiddleware(SessionMiddleware):
     """Le polling ne constitue pas une activité de l'utilisateur."""
 
     def process_response(self, request, response):
-        match = getattr(request, "resolver_match", None)
-        if (match and match.view_name in {"dashboard_data", "core:notifications"}
-                and request.method == "GET" and not request.session.modified):
+        from .polling import passive
+        if passive(request):
             patch_vary_headers(response, ("Cookie",))
             response["Cache-Control"] = "private, no-store"
             return response

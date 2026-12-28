@@ -2,18 +2,18 @@
 {% block title %}Connexions au portail{% endblock %}
 {% block content %}
 {% include "components/page_header.html" with title="Connexions au portail" subtitle="Connexions réussies et échouées, déconnexions et verrouillages de comptes du portail NetInsight. Ces données ne concernent pas les connexions aux équipements réseau." %}
-<div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+<div data-live class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
     <a class="kpi" href="{% qs action='login_success' %}"><span class="kpi-label">{% icon "log-in" "text-success" %}Connexions réussies</span><span class="kpi-value">{{ summary.login_success|default:0|nb }}</span><span class="kpi-sub">{{ period.label }}</span></a>
     <a class="kpi" href="{% qs action='login_failure' %}"><span class="kpi-label">{% icon "shield-x" "text-danger" %}Connexions échouées</span><span class="kpi-value">{{ summary.login_failure|default:0|nb }}</span><span class="kpi-sub">{{ period.label }}</span></a>
     <a class="kpi" href="{% qs action='lockout' %}"><span class="kpi-label">{% icon "lock" "text-danger" %}Verrouillages</span><span class="kpi-value">{{ summary.lockout|default:0|nb }}</span><span class="kpi-sub">après 5 échecs</span></a>
     <a class="kpi" href="{% qs action='logout' %}"><span class="kpi-label">{% icon "log-out" %}Déconnexions</span><span class="kpi-value">{{ summary.logout|default:0|nb }}</span><span class="kpi-sub">{{ period.label }}</span></a>
 </div>
 {% if by_user %}
-<section class="card mb-4" aria-labelledby="t-bu"><div class="card-header"><h2 id="t-bu" class="card-title">Par utilisateur</h2></div>
+<section data-live class="card mb-4" aria-labelledby="t-bu"><div class="card-header"><h2 id="t-bu" class="card-title">Par utilisateur</h2></div>
 <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Utilisateur</th><th scope="col">Profil</th><th scope="col" class="num">Réussies</th><th scope="col" class="num">Échouées</th><th scope="col" class="num">Verrouillages</th><th scope="col">Dernier événement</th></tr></thead><tbody>
 {% for u in by_user %}<tr><td class="font-medium"><a class="hover:text-primary" href="{% qs utilisateur=u.username %}">{{ u.username|default:"—" }}</a></td><td class="text-xs">{{ u.role|missing:"—" }}</td><td class="num">{{ u.ok }}</td><td class="num {% if u.ko %}text-danger{% endif %}">{{ u.ko }}</td><td class="num {% if u.locks %}font-semibold text-danger{% endif %}">{{ u.locks }}</td><td class="whitespace-nowrap">{{ u.last|dt }}</td></tr>{% endfor %}
 </tbody></table></div></section>
 {% endif %}
 {% include "audit/_event_filters.html" %}
-<div class="card overflow-hidden">{% include "audit/_event_table.html" %}</div>
+<div data-live class="card overflow-hidden">{% include "audit/_event_table.html" %}</div>
 {% endblock %}

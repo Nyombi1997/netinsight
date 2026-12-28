@@ -4,7 +4,8 @@ import ipaddress
 
 from django.contrib import messages
 from django.db.models import Q
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.http import require_POST
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -52,6 +53,15 @@ def notifications(request):
 
     items = []
     user = request.user
+    if user.has_perms(["devices.view_device", "capacities.details"]):
+        from capacities.models import Point
+        from capacities.stats import stock
+        from django.utils import timezone
+        issues = stock(scope_queryset(Point.objects.all(), user, "device"), timezone.now()).exclude(issue="").count()
+        if issues:
+            items.append({"title": "Capacités à vérifier", "text": "Anomalies sur le dernier état",
+                          "count": issues, "icon": "triangle-alert", "tone": "warning",
+                          "url": reverse("capacities") + "?vue=Alertes"})
     if user.has_perm("integrations.view_oxidizednode"):
         failures = scope_queryset(Device.objects.filter(collection_status=Device.CollectionStatus.FAILURE), user).count()
         if failures:
@@ -103,3 +113,11 @@ def settings_view(request):
         messages.success(request, "Paramètres enregistrés.")
         return redirect("core:settings")
     return render(request, "core/settings.html", {"form": form, "setting": setting})
+
+
+
+
+@require_POST
+def activity(request):
+    # LoginRequiredMiddleware, CSRF puis renouvellement par SessionMiddleware.
+    return HttpResponse(status=204)

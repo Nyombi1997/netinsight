@@ -2,16 +2,16 @@
         <div class="card-header"><div><h2 id="titre-off" class="card-title">Interventions hors horaires</h2><p class="card-subtitle">Horaires ouvrés : {{ charts.off_hours.working_hours }}</p></div></div>
         <div class="card-body space-y-4">
             <div>
-                <p class="text-xs text-ink-muted dark:text-night-400">Changements détectés hors horaires</p>
-                <p class="mt-1 text-2xl font-semibold tabular-nums text-navy dark:text-white" data-off="detected">{% if has_git %}{{ charts.off_hours.detected|nb }} <span class="text-sm font-normal text-ink-muted">sur {{ charts.off_hours.detected_total|nb }}</span>{% else %}Indisponible{% endif %}</p>
-                <p class="mt-1 text-xs text-ink-muted dark:text-night-400">Heure de détection par Oxidized, qui peut suivre l'intervention réelle.</p>
+                <p class="text-xs text-ink-muted">Changements détectés hors horaires</p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums text-navy" data-off="detected">{% if has_git %}{{ charts.off_hours.detected|nb }} <span class="text-sm font-normal text-ink-muted">sur {{ charts.off_hours.detected_total|nb }}</span>{% else %}Indisponible{% endif %}</p>
+                <p class="mt-1 text-xs text-ink-muted">Heure de détection par Oxidized, qui peut suivre l'intervention réelle.</p>
             </div>
-            <div class="border-t border-line pt-4 dark:border-night-700">
-                <p class="text-xs text-ink-muted dark:text-night-400">Interventions réellement hors horaires</p>
+            <div class="border-t border-line pt-4">
+                <p class="text-xs text-ink-muted">Interventions réellement hors horaires</p>
                 {% if charts.off_hours.interventions_known %}
-                <p class="mt-1 text-2xl font-semibold tabular-nums text-navy dark:text-white" data-off="interventions">{{ charts.off_hours.interventions|nb }} <span class="text-sm font-normal text-ink-muted">sur {{ charts.off_hours.interventions_known|nb }} heures connues</span></p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums text-navy" data-off="interventions">{{ charts.off_hours.interventions|nb }} <span class="text-sm font-normal text-ink-muted">sur {{ charts.off_hours.interventions_known|nb }} heures connues</span></p>
                 {% else %}
-                <p class="mt-1 text-sm text-ink-muted dark:text-night-400">Indisponible · aucune heure confirmée pour les changements de cette période.</p>
+                <p class="mt-1 text-sm text-ink-muted">Indisponible · aucune heure confirmée pour les changements de cette période.</p>
                 {% endif %}
             </div>
         </div>

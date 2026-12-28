@@ -64,9 +64,9 @@
     var current = -1;
     function focusHit(i) {
       if (!hits.length) return;
-      if (current >= 0 && hits[current]) hits[current].classList.remove("ring-2", "ring-primary");
+      if (current >= 0 && hits[current]) hits[current].classList.remove("diff-hit-current");
       current = (i + hits.length) % hits.length;
-      hits[current].classList.add("ring-2", "ring-primary");
+      hits[current].classList.add("diff-hit-current");
       hits[current].scrollIntoView({ block: "center", inline: "nearest" });
       if (counter) counter.textContent = (current + 1) + " / " + hits.length;
     }

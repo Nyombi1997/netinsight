@@ -4,12 +4,14 @@
 {% block content %}
 <nav aria-label="Fil d'Ariane" class="mb-2 flex items-center gap-1 text-xs text-ink-muted"><a class="hover:text-primary" href="{% url 'audit:operators' %}">Intervenants</a>{% icon "chevron-right" "h-3 w-3" %}<span>{{ operator.display_name }}</span></nav>
 <div class="card mb-4 flex flex-wrap items-center gap-4 p-5">
-    <span class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-lg font-semibold text-primary dark:bg-primary/15 dark:text-primary-200">{{ operator.initials }}</span>
+    <span class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-lg font-semibold text-primary">{{ operator.initials }}</span>
     <div class="min-w-0 flex-1"><h1 class="text-2xl font-bold tracking-tight">{{ operator.display_name }} {% if operator.suggested %}<span class="badge-neutral">Nom suggéré</span>{% endif %}</h1>
         <p class="mt-1 flex flex-wrap gap-x-3 text-sm text-ink-muted"><span>{{ operator.team|default:"Équipe non renseignée" }}</span><span>Comptes réseau : {% for a in accounts %}<span class="mono">{{ a.username }}</span>{% if not forloop.last %}, {% endif %}{% empty %}aucun{% endfor %}</span>{% if operator.user %}<span>Compte portail : {{ operator.user.get_username }}</span>{% endif %}</p></div>
     <div class="flex gap-2">{% if operator.is_demo %}<span class="badge-accent">Intervenant fictif (démonstration)</span>{% endif %}{% if operator.is_active %}<span class="badge-success">Actif</span>{% else %}<span class="badge-neutral">Inactif</span>{% endif %}</div>
 </div>
 <form method="get" class="mb-4 flex flex-wrap items-end gap-3">{% include "components/period_filter.html" %}<button class="btn-secondary" type="submit">{% icon "filter" %}Appliquer</button></form>
+<div data-live>
+{% include "capacities/impact.html" %}
 {% if observed.total %}
 <section class="card p-4 mb-4 text-sm">
 <h2 class="card-title">{{ observed.total }} commit{{ observed.total|pluralize }} identifié{{ observed.total|pluralize }} sur équipement</h2>
@@ -28,6 +30,7 @@
 <h2 class="card-title">{{ totals.logins }} connexions réussies · Périmètre des interventions confirmées</h2>
 <p class="mt-2">{{ totals.devices }} équipements · {{ totals.sites }} sites · {{ totals.regions }} régions · {{ totals.validated }} justifications validées · {{ totals.pending }} à justifier · Hors horaires (heure connue) {{ totals.off|default_if_none:"Indisponible" }}</p>
 </section>
+</div>
 <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
     {% include "components/chart_card.html" with id="trend" title="Confirmées par date de détection" %}
     {% include "components/chart_card.html" with id="zones" title="Confirmées par région" %}
@@ -36,10 +39,11 @@
     {% include "components/chart_card.html" with id="operator_hours" title="Interventions par heure" subtitle="Heure réelle connue uniquement" empty="Aucune intervention horodatée." %}
     {% include "components/chart_card.html" with id="operator_events" title="Événements d'accès" empty="Aucun événement d'accès sur la période." %}
 </div>
+<div data-live>
 <div class="mt-4 grid grid-cols-1 gap-4 2xl:grid-cols-2">
 <section class="card overflow-hidden" aria-labelledby="t-chg"><div class="card-header"><h2 id="t-chg" class="card-title">Historique des changements</h2></div>
 {% if changes %}<div class="table-wrap"><table class="table"><thead><tr><th scope="col">Détection</th><th scope="col">Équipement</th><th scope="col">Attribution</th><th scope="col">Intervention</th><th scope="col">Justification</th></tr></thead><tbody>
-{% for v in changes %}<tr><td class="whitespace-nowrap"><a class="hover:text-primary" href="{% url 'configurations:change' v.pk %}">{{ v.committed_at|dt }}</a>{% if perms.configurations.compare_versions and v.change_type != "deleted" %}<a class="block text-primary" href="{% url 'devices:tab' v.device_id 'comparaison' %}?a={{ v.pk }}">Comparer</a>{% endif %}</td><td>{% if v.device.site.region %}<a class="text-primary" href="{% querystring region=v.device.site.region_id site=None modifications=None %}">{{ v.device.site.region }}</a> / {% endif %}{% if v.device.site %}<a class="text-primary" href="{% querystring site=v.device.site_id modifications=None %}">{{ v.device.site }}</a> / {% endif %}<a class="text-primary hover:underline" href="{% url 'devices:detail' v.device.pk %}">{{ v.device }}</a></td><td>{% badge "attribution" v.attribution.level %}</td><td class="whitespace-nowrap text-xs">{% if v.attribution.level == "equipment" %}Junos · {{ v.observation.at|dt:"s" }}{% else %}{{ v.attribution.intervention_at|dt|default:"—" }}{% endif %}</td><td>{% include "configurations/_review.html" %}</td></tr>{% endfor %}
+{% for v in changes %}<tr><td class="whitespace-nowrap"><a class="hover:text-primary" href="{% url 'configurations:change' v.pk %}">{{ v.committed_at|dt }}</a>{% if perms.configurations.compare_versions and v.change_type != "deleted" %}<a class="block text-primary" href="{% url 'devices:tab' v.device_id 'comparaison' %}?a={{ v.pk }}">Comparer</a>{% endif %}</td><td>{% if v.device.site.region %}<a class="text-primary" href="{% querystring region=v.device.site.region_id site=None modifications=None %}">{{ v.device.site.region }}</a> / {% endif %}{% if v.device.site %}<a class="text-primary" href="{% querystring site=v.device.site_id modifications=None %}">{{ v.device.site }}</a> / {% endif %}<a class="text-primary hover:underline" href="{% url 'devices:detail' v.device.pk %}">{{ v.device }}</a></td><td>{% badge "attribution" v.attribution.level %}</td><td class="whitespace-nowrap text-xs">{% if v.attribution.level == "equipment" %}{{ v.observation.label }} · {{ v.observation.at|dt:"s" }}{% else %}{{ v.attribution.intervention_at|dt|default:"—" }}{% endif %}</td><td>{% include "configurations/_review.html" %}</td></tr>{% endfor %}
 </tbody></table></div>{% if changes.has_other_pages %}
 <nav class="flex items-center justify-between gap-2 p-4 text-sm" aria-label="Pages de la section {{ changes.paginator.count }} entrées">
 {% if changes.has_previous %}<a class="btn-secondary btn-sm" href="{% querystring modifications=changes.previous_page_number %}#t-chg">{% icon "chevron-left" %}Précédente</a>{% endif %}
@@ -64,7 +68,7 @@
 </tbody></table></div>{% include "components/pagination.html" with page_obj=events_page noun="événements" %}
 {% else %}{% include "components/empty.html" with icon="plug" title="Aucune connexion journalisée" %}{% endif %}</section>
 <section class="card mt-4" aria-labelledby="t-just"><div class="card-header"><h2 id="t-just" class="card-title">Historique des justifications</h2></div>
-{% if justifications %}<ul class="divide-y divide-line dark:divide-night-700">{% for t in justifications %}<li class="flex flex-wrap items-center gap-2 px-5 py-2.5 text-sm"><span class="text-xs text-ink-muted">{{ t.occurred_at|dt }}</span><a class="text-primary hover:underline" href="{% url 'configurations:change' t.review.version_id %}">{{ t.review.version.device }}</a>{% badge "review" t.from_status %}{% icon "arrow-right" "h-3 w-3" %}{% badge "review" t.to_status %}<span class="text-xs text-ink-muted">par {{ t.username|default:"système" }}</span></li>{% endfor %}</ul>
+{% if justifications %}<ul class="divide-y divide-line">{% for t in justifications %}<li class="flex flex-wrap items-center gap-2 px-5 py-2.5 text-sm"><span class="text-xs text-ink-muted">{{ t.occurred_at|dt }}</span><a class="text-primary hover:underline" href="{% url 'configurations:change' t.review.version_id %}">{{ t.review.version.device }}</a>{% badge "review" t.from_status %}{% icon "arrow-right" "h-3 w-3" %}{% badge "review" t.to_status %}<span class="text-xs text-ink-muted">par {{ t.username|default:"système" }}</span></li>{% endfor %}</ul>
 {% if justifications.has_other_pages %}
 <nav class="flex items-center justify-between gap-2 p-4 text-sm" aria-label="Pages de la section {{ justifications.paginator.count }} entrées">
 {% if justifications.has_previous %}<a class="btn-secondary btn-sm" href="{% querystring decisions=justifications.previous_page_number %}#t-just">{% icon "chevron-left" %}Précédente</a>{% endif %}
@@ -72,6 +76,7 @@
 {% if justifications.has_next %}<a class="btn-secondary btn-sm" href="{% querystring decisions=justifications.next_page_number %}#t-just">Suivante{% icon "chevron-right" %}</a>{% endif %}
 </nav>{% endif %}
 {% else %}{% include "components/empty.html" with icon="file-check" title="Aucune justification" %}{% endif %}</section>
+</div>
 {% for id, spec in specs.items %}{% with "spec-"|add:id as sid %}{{ spec|json_script:sid }}{% endwith %}{% endfor %}
 {% endblock %}
 {% block scripts %}<script src="{% asset 'vendor/chart.umd.min.js' %}"></script><script src="{% asset 'js/charts.js' %}"></script>{% endblock %}

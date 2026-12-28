@@ -23,7 +23,7 @@
         <div><dt>Fichier</dt><dd class="mono break-all text-xs">{{ v.config_file.path }}{% if v.previous_path %}<span class="block text-ink-muted">anciennement {{ v.previous_path }}</span>{% endif %}</dd></div>
         <div><dt>Commit Git</dt><dd><span class="mono text-xs">{{ v.short_hash }}</span><span class="block text-xs text-ink-muted">{{ v.commit.files_changed }} fichier{{ v.commit.files_changed|pluralize }} dans ce commit</span></dd></div>
     </dl>
-    {% if commit_files|length > 1 %}<div class="border-t border-line px-5 py-3 text-sm dark:border-night-700"><p class="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">Autres équipements du même commit</p><div class="flex flex-wrap gap-2">{% for f in commit_files %}{% if f.pk != v.pk %}{% if f.device %}<a class="badge-neutral hover:ring-primary/40" href="{% url 'configurations:change' f.pk %}">{{ f.device }}</a>{% else %}<span class="badge-neutral">{{ f.config_file.path }}</span>{% endif %}{% endif %}{% endfor %}</div></div>{% endif %}
+    {% if commit_files|length > 1 %}<div class="border-t border-line px-5 py-3 text-sm"><p class="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">Autres équipements du même commit</p><div class="flex flex-wrap gap-2">{% for f in commit_files %}{% if f.pk != v.pk %}{% if f.device %}<a class="badge-neutral hover:underline" href="{% url 'configurations:change' f.pk %}">{{ f.device }}</a>{% else %}<span class="badge-neutral">{{ f.config_file.path }}</span>{% endif %}{% endif %}{% endfor %}</div></div>{% endif %}
     </section>
 
     <section class="card" aria-labelledby="t-attr"><div class="card-header"><div><h2 id="t-attr" class="card-title">Intervenant</h2><p class="card-subtitle">Preuves techniques et validations documentées</p></div>{% include "configurations/_attribution.html" %}</div>
@@ -42,7 +42,7 @@
             <div><dt>Source</dt><dd>{{ attribution.get_source_kind_display|missing:"—" }} · {{ attribution.get_method_display }}{% if attribution.is_demo %} <span class="badge-accent">fictif</span>{% endif %}</dd></div>
         </dl>
         {% if attribution.evidence %}<div><p class="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">Éléments de justification</p><ul class="list-disc space-y-1 pl-5">{% for e in attribution.evidence %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
-        {% if events %}<div class="table-wrap rounded-lg border border-line dark:border-night-700"><table class="table"><thead><tr><th scope="col">Date</th><th scope="col">Événement</th><th scope="col">Compte</th><th scope="col">Origine</th><th scope="col">Source</th></tr></thead><tbody>{% for e in events %}<tr><td class="whitespace-nowrap">{{ e.occurred_at|dt:"s" }}</td><td>{% badge "access" e.kind %}</td><td class="mono">{{ e.account_name }}</td><td class="mono">{{ e.source_address|missing:"—" }}</td><td>{{ e.source.name }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+        {% if events %}<div class="table-wrap rounded-lg border border-line"><table class="table"><thead><tr><th scope="col">Date</th><th scope="col">Événement</th><th scope="col">Compte</th><th scope="col">Origine</th><th scope="col">Source</th></tr></thead><tbody>{% for e in events %}<tr><td class="whitespace-nowrap">{{ e.occurred_at|dt:"s" }}</td><td>{% badge "access" e.kind %}</td><td class="mono">{{ e.account_name }}</td><td class="mono">{{ e.source_address|missing:"—" }}</td><td>{{ e.source.name }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
         {% endif %}
     </div></section>
 </div>
@@ -63,7 +63,7 @@
         {% else %}<p class="text-ink-muted">Aucune justification déclarée.</p>{% endif %}
 
         {% if actions.can_justify %}
-        <form method="post" action="{% url 'audit:justify' v.pk %}" class="space-y-3 border-t border-line pt-4 dark:border-night-700">{% csrf_token %}
+        <form method="post" action="{% url 'audit:justify' v.pk %}" class="space-y-3 border-t border-line pt-4">{% csrf_token %}
             <p class="font-medium">{% if review.declared_at %}Compléter la justification{% else %}Justifier ce changement{% endif %}</p>
             <div><label class="label" for="j-t">Référence du ticket</label><input id="j-t" class="input" name="ticket_reference" maxlength="64" placeholder="ex. CHG-1044" value="{{ review.ticket_reference|default:'' }}"></div>
             <div><label class="label" for="j-d">Description de l'intervention</label><textarea id="j-d" class="textarea" name="description" rows="4" maxlength="2000">{{ review.description|default:'' }}</textarea></div>
@@ -73,7 +73,7 @@
         </form>
         {% endif %}
         {% if actions.can_decide or actions.can_dismiss or actions.can_reopen %}
-        <form method="post" action="{% url 'audit:decide' v.pk %}" class="space-y-3 border-t border-line pt-4 dark:border-night-700">{% csrf_token %}
+        <form method="post" action="{% url 'audit:decide' v.pk %}" class="space-y-3 border-t border-line pt-4">{% csrf_token %}
             <p class="font-medium">Décision</p>
             <div><label class="label" for="d-c">Commentaire</label><textarea id="d-c" class="textarea" name="comment" rows="2" maxlength="500" placeholder="Obligatoire en cas de rejet"></textarea></div>
             <div class="flex flex-wrap gap-2">
@@ -98,7 +98,7 @@
     </div></section>
 
     {% if perms.audit.view_changereview %}<section class="card" aria-labelledby="t-hist"><div class="card-header"><h2 id="t-hist" class="card-title">Historique des statuts</h2></div>
-    {% if transitions %}<ol class="space-y-3 p-5 text-sm">{% for t in transitions %}<li class="border-l-2 border-primary/40 pl-3"><p class="flex flex-wrap items-center gap-1">{% badge "review" t.from_status %}{% icon "arrow-right" "h-3 w-3" %}{% badge "review" t.to_status %}</p><p class="mt-1 text-xs text-ink-muted">{{ t.occurred_at|dt:"s" }} · {{ t.username|default:"système" }}</p>{% if t.comment %}<p class="mt-0.5 text-xs italic">« {{ t.comment }} »</p>{% endif %}</li>{% endfor %}</ol>
+    {% if transitions %}<ol class="space-y-3 p-5 text-sm">{% for t in transitions %}<li class="border-l-2 border-line pl-3"><p class="flex flex-wrap items-center gap-1">{% badge "review" t.from_status %}{% icon "arrow-right" "h-3 w-3" %}{% badge "review" t.to_status %}</p><p class="mt-1 text-xs text-ink-muted">{{ t.occurred_at|dt:"s" }} · {{ t.username|default:"système" }}</p>{% if t.comment %}<p class="mt-0.5 text-xs italic">« {{ t.comment }} »</p>{% endif %}</li>{% endfor %}</ol>
     {% else %}<p class="p-5 text-sm text-ink-muted">Aucun changement de statut.</p>{% endif %}</section>{% endif %}
 </div>
 </div>

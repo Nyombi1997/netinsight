@@ -88,7 +88,8 @@ Le portail exploite NetBox, Oxidized et Git.
 
 ## Synchronisation
 
-- Synchronisation toutes les 10 minutes.
+- Planificateur indépendant des navigateurs, désactivé par défaut. NetBox toutes les 600 secondes, Oxidized et Git toutes les 120 secondes, intervalles configurables séparément.
+- Centraliser les actualisations dans static/js/polling.js. Toute requête automatique doit préserver l’expiration de la session. Tester deux onglets pendant plus de 30 minutes simulées.
 - NetBox fournit les métadonnées des équipements.
 - Oxidized fournit les résultats des collectes.
 - Git fournit l'historique des changements.
@@ -105,12 +106,25 @@ Le portail exploite NetBox, Oxidized et Git.
 
 ## Interface graphique
 
+La direction validée en v0.4.0 est décrite dans docs/design-system.md.
+Consulter ce document avant toute évolution de l’interface. Réutiliser les
+composants Django et les variables de frontend/src/app.css. Conserver les
+fonds neutres, les séparateurs horizontaux, les KPI sans carte et les
+contours de focus visibles. Proscrire ombres, dégradés, bordures colorées
+décoratives et survols en relief. Vérifier au clavier et dans un navigateur
+réel les largeurs mobile, tablette et bureau, y compris quand le système
+préfère le mode sombre et que le navigateur mémorise un ancien thème.
+
 - Design moderne et professionnel destiné à une équipe NOC.
 - Navigation latérale rétractable.
 - Interface responsive.
 - Icônes Lucide uniquement.
 - Aucun emoji dans l'interface.
-- Mode clair et sombre.
+- NetInsight utilise exclusivement le mode clair, administration Django
+  comprise. Cette règle est permanente sauf instruction explicite contraire.
+  Conserver `color-scheme: only light` dès le chargement (`only` bloque
+  aussi l'assombrissement forcé du navigateur). Ne pas réintroduire
+  de sélecteur, de détection système ni de variantes Tailwind `dark:`.
 - Tableaux paginés, filtrables et triables.
 - États de chargement et messages d'erreur explicites.
 - Graphiques interactifs.
@@ -177,3 +191,11 @@ Le portail exploite NetBox, Oxidized et Git.
 - Simulation de déploiement : ./scripts/deploy.sh --dry-run
 - Documentation : README.md, docs/development.md,
   docs/deployment.md
+
+## Capacités · v0.5.0
+
+- Lire docs/capacities.md, docs/capacity-parsers.md et docs/capacity-calculations.md avant une évolution de capacities.
+- Passer par configurations.reader.read_version. Ne persister ni description libre ni contenu brut.
+- Conserver les débits en bps entiers, les inconnues à NULL et les identités commerciale et technique séparées. Une description ou un nom de politique ne confirme jamais un débit.
+- Tester toute nouvelle syntaxe sur une fixture fictive avec la référence constructeur. Incrémenter PARSER et documenter la réanalyse.
+- Appliquer le périmètre géographique et les permissions distinctes à toute vue, actualisation ou extraction. Aucun droit commercial implicite.

@@ -1,29 +1,6 @@
-<div class="mt-6 grid grid-cols-1 gap-4 2xl:grid-cols-2">
-    <section class="card 2xl:col-span-2" aria-labelledby="titre-derniers">
-        <div class="card-header">
-            <div><h2 id="titre-derniers" class="card-title">Derniers changements</h2><p class="card-subtitle">Versions de configuration détectées le plus récemment</p></div>
-            {% if can_view_changes %}<a class="btn-secondary btn-sm" href="{% url 'configurations:changes' %}">Journal complet {% icon "arrow-right" %}</a>{% endif %}
-        </div>
-        {% if latest_changes %}
-        <div class="table-wrap"><table class="table">
-            <thead><tr><th scope="col">Détection</th><th scope="col">Équipement</th><th scope="col">Site</th><th scope="col" class="num">Lignes</th><th scope="col">Intervenant</th><th scope="col">Justification</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-            <tbody>
-            {% for v in latest_changes %}
-            <tr>
-                <td class="whitespace-nowrap">{{ v.committed_at|dt }}</td>
-                <td><a class="font-medium text-primary hover:underline" href="{% url 'devices:detail' v.device_id %}">{{ v.device }}</a></td>
-                <td>{{ v.device.site|missing }}</td>
-                <td class="num whitespace-nowrap"><span class="text-success">+{{ v.lines_added }}</span> <span class="text-danger">−{{ v.lines_removed }}</span></td>
-                <td>{% include "configurations/_attribution.html" with v=v %}</td>
-                <td>{% include "configurations/_review.html" with v=v %}</td>
-                <td class="text-right">{% if can_view_changes %}<a class="btn-ghost btn-sm" href="{% url 'configurations:change' v.pk %}" aria-label="Détail du changement">{% icon "chevron-right" %}</a>{% endif %}</td>
-            </tr>
-            {% endfor %}
-            </tbody>
-        </table></div>
-        {% else %}{% include "components/empty.html" with icon="git-commit-horizontal" title="Aucun changement" text="Aucune version de configuration n'a encore été importée pour ce périmètre." %}{% endif %}
-    </section>
-
+{% include "dashboard/_latest.html" %}
+<details><summary class="card-title cursor-pointer py-4">Échecs, anomalies et activité récente</summary>
+<div class="grid grid-cols-1 gap-4 2xl:grid-cols-2">
     <section class="card" aria-labelledby="titre-echecs">
         <div class="card-header"><div><h2 id="titre-echecs" class="card-title">Dernières sauvegardes en échec</h2><p class="card-subtitle">Équipements supervisés dont la dernière collecte a échoué</p></div><a class="btn-secondary btn-sm" href="{% url 'devices:backups' %}?statut=failure">Tout voir {% icon "arrow-right" %}</a></div>
         {% if latest_failures %}
@@ -39,8 +16,8 @@
     <section class="card" aria-labelledby="titre-anomalies">
         <div class="card-header"><div><h2 id="titre-anomalies" class="card-title">Dernières anomalies</h2><p class="card-subtitle">Anomalies ouvertes de synchronisation et de rapprochement</p></div><a class="btn-secondary btn-sm" href="{% url 'devices:anomalies' %}">Tout voir {% icon "arrow-right" %}</a></div>
         {% if latest_anomalies %}
-        <ul class="divide-y divide-line dark:divide-night-700">{% for a in latest_anomalies %}
-            <li class="flex items-start gap-3 px-5 py-3 text-sm">{% badge "severity" a.severity %}<div class="min-w-0"><p class="font-medium">{{ a.get_kind_display }}</p><p class="break-words text-xs text-ink-muted dark:text-night-400">{{ a.message }}</p></div><span class="ml-auto whitespace-nowrap text-xs text-ink-muted">{{ a.last_seen_at|ago }}</span></li>
+        <ul class="divide-y divide-line">{% for a in latest_anomalies %}
+            <li class="flex items-start gap-3 px-5 py-3 text-sm">{% badge "severity" a.severity %}<div class="min-w-0"><p class="font-medium">{{ a.get_kind_display }}</p><p class="break-words text-xs text-ink-muted">{{ a.message }}</p></div><span class="ml-auto whitespace-nowrap text-xs text-ink-muted">{{ a.last_seen_at|ago }}</span></li>
         {% endfor %}</ul>
         {% else %}{% include "components/empty.html" with icon="shield-check" title="Aucune anomalie ouverte" %}{% endif %}
     </section>
@@ -48,10 +25,11 @@
     <section class="card 2xl:col-span-2" aria-labelledby="titre-activite">
         <div class="card-header"><div><h2 id="titre-activite" class="card-title">Activité récente</h2><p class="card-subtitle">Synchronisations et décisions sur les justifications</p></div></div>
         {% if activity %}
-        <ul class="divide-y divide-line dark:divide-night-700">{% for item in activity %}
-            <li class="flex items-center gap-3 px-5 py-3 text-sm"><span class="rounded-md bg-primary-50 p-1.5 text-primary dark:bg-primary/15 dark:text-primary-200">{% icon item.icon %}</span><div class="min-w-0"><p class="font-medium">{{ item.text }}</p><p class="truncate text-xs text-ink-muted dark:text-night-400">{{ item.detail }}</p></div><span class="ml-auto whitespace-nowrap text-xs text-ink-muted" title="{{ item.at|dt:'s' }}">{{ item.at|ago }}</span></li>
+        <ul class="divide-y divide-line">{% for item in activity %}
+            <li class="flex items-center gap-3 px-5 py-3 text-sm"><span class="rounded-md bg-primary-50 p-1.5 text-primary">{% icon item.icon %}</span><div class="min-w-0"><p class="font-medium">{{ item.text }}</p><p class="truncate text-xs text-ink-muted">{{ item.detail }}</p></div><span class="ml-auto whitespace-nowrap text-xs text-ink-muted" title="{{ item.at|dt:'s' }}">{{ item.at|ago }}</span></li>
         {% endfor %}</ul>
         {% else %}{% include "components/empty.html" with icon="activity" title="Aucune activité récente" %}{% endif %}
     </section>
 </div>
 
+</details>

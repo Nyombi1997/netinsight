@@ -17,7 +17,7 @@
     <thead><tr><th scope="col">Utilisateur</th><th scope="col">Profil</th><th scope="col">État</th><th scope="col">Dernière connexion</th><th scope="col">Créé le</th><th scope="col" class="text-right">Actions</th></tr></thead>
     <tbody>{% for u in page_obj %}
     <tr>
-        <td><div class="flex items-center gap-3"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-50 text-xs font-semibold text-primary dark:bg-primary/15 dark:text-primary-200">{{ u|initials }}</span><div class="min-w-0"><p class="font-medium">{{ u|display_name }}</p><p class="mono text-xs text-ink-muted">{{ u.get_username }}{% if u.email %} · {{ u.email }}{% endif %}</p></div></div></td>
+        <td><div class="flex items-center gap-3"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-50 text-xs font-semibold text-primary">{{ u|initials }}</span><div class="min-w-0"><p class="font-medium">{{ u|display_name }}</p><p class="mono text-xs text-ink-muted">{{ u.get_username }}{% if u.email %} · {{ u.email }}{% endif %}</p></div></div></td>
         <td>{% if u.portal_role %}<span class="{% if u.portal_role == 'Administrateur' %}badge-accent{% elif u.portal_role == 'Ingénieur' %}badge-info{% else %}badge-neutral{% endif %}">{{ u.portal_role }}</span>{% else %}<span class="badge-warning">Sans profil</span>{% endif %}{% if u.is_superuser %} <span class="badge-neutral" title="Superutilisateur Django">{% icon "shield" "h-3 w-3" %}Superutilisateur</span>{% endif %}</td>
         <td>{% if u.is_active %}<span class="badge-success">Actif</span>{% else %}<span class="badge-neutral">Désactivé</span>{% endif %}</td>
         <td class="whitespace-nowrap">{{ u.last_login|dt|default:"Jamais" }}</td>

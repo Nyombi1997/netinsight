@@ -12,7 +12,7 @@
     <div><dt>Périmètre</dt><dd>{% if profile.allowed_regions.all or profile.allowed_sites.all %}{% for r in profile.allowed_regions.all %}<span class="badge-neutral mr-1">{{ r }}</span>{% endfor %}{% for s in profile.allowed_sites.all %}<span class="badge-neutral mr-1">{{ s }}</span>{% endfor %}{% else %}Tout le parc{% endif %}</dd></div>
     <div><dt>Dernière connexion</dt><dd>{{ user.last_login|dt|default:"—" }}</dd></div>
 </dl>
-<div class="border-t border-line px-5 py-3 dark:border-night-700"><a class="btn-secondary btn-sm" href="{% url 'accounts:password_change' %}">{% icon "key-round" %}Changer mon mot de passe</a></div></section>
+<div class="border-t border-line px-5 py-3"><a class="btn-secondary btn-sm" href="{% url 'accounts:password_change' %}">{% icon "key-round" %}Changer mon mot de passe</a></div></section>
 <section class="card xl:col-span-2" aria-labelledby="t-rc"><div class="card-header"><h2 id="t-rc" class="card-title">Mes dernières connexions</h2></div>
 {% if recent %}<div class="table-wrap"><table class="table"><thead><tr><th scope="col">Date</th><th scope="col">Événement</th><th scope="col">Adresse IP</th></tr></thead><tbody>{% for e in recent %}<tr><td class="whitespace-nowrap">{{ e.occurred_at|dt:"s" }}</td><td>{% badge "access" e.action %}</td><td class="mono">{{ e.ip_address|missing:"—" }}</td></tr>{% endfor %}</tbody></table></div>
 {% else %}{% include "components/empty.html" with icon="log-in" title="Aucune connexion enregistrée" %}{% endif %}</section>

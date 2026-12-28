@@ -82,6 +82,7 @@ def _ratio(part, total):
 
 
 def source_states():
+    from integrations.management.commands.sync_scheduler import intervals
     """État des sources NetBox, Oxidized et Git, d'après la dernière synchronisation."""
     states = {s.source: s for s in SourceState.objects.all()}
     result = []
@@ -91,7 +92,7 @@ def source_states():
             status, text = "unknown", "Jamais synchronisée"
         elif state.last_status == "success":
             status, text = "ok", "Opérationnelle"
-            if state.last_success_at and timezone.now() - state.last_success_at > timedelta(hours=1):
+            if state.last_success_at and timezone.now() - state.last_success_at > timedelta(seconds=2 * intervals()[source]):
                 status, text = "stale", "Données anciennes"
         else:
             status, text = "error", "En erreur"
@@ -358,7 +359,7 @@ def build_dashboard(user, params, now=None):
          match__status__in=["to_verify", "ambiguous", "conflict"]).count() if ox else None),
         ("Historiques orphelins (anomalies ouvertes)", anomalies.filter(kind="orphan_history").count() if git else None),
     ]
-    last_run = SyncRun.objects.exclude(status=SyncRun.Status.RUNNING).order_by("-started_at").first()
+    last_run = SyncRun.objects.order_by("-started_at").first()
     return {
         "period": period,
         "filters": filters,

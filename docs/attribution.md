@@ -2,15 +2,26 @@
 
 Le service de synchronisation lit les versions accessibles avec le lecteur Git borné.
 Le registre `audit.headers.PARSERS` associe une source à un critère matériel et à un
-parseur. Seul Junos est pris en charge. La plateforme Junos, le modèle Oxidized
+parseur. Junos et Cisco IOS / IOS-XE sont pris en charge. La plateforme Junos, le modèle Oxidized
 junos ou juniper, ou un constructeur Juniper en l’absence de ces deux indications
 permettent l’analyse. Les autres systèmes attendent des exemples vérifiés.
 
-La première ligne physique doit respecter exactement
-`## Last commit: AAAA-MM-JJ HH:MM:SS UTC by identifiant`.
+Pour Cisco, l’en-tête est `! Last configuration change at HH:MM:SS FUSEAU Jjj Mmm JJ AAAA by identifiant`,
+précédé seulement de commentaires `!`. Le nom du fuseau étant libre, son décalage
+vient de la ligne `clock timezone` ; un nom inconnu ou défini deux fois est refusé.
+IOS met cette date à jour à la sortie du mode configuration, parfois sans changement réel.
+Une ligne sans auteur ne donne aucune attribution. IOS-XR et NX-OS, au format
+différent, attendent des exemples vérifiés.
+
+Pour Junos, l’en-tête doit respecter exactement
+`## Last commit: AAAA-MM-JJ HH:MM:SS FUSEAU by identifiant`, avec un fuseau
+UTC, GMT, WAT ou CAT, converti en UTC. Seuls des lignes vides et les commentaires
+`#` ajoutés par Oxidized (matériel, licences) peuvent le précéder, dans la
+limite de 64 Ko. Toute autre ligne arrête la recherche. Après une mise à jour,
+`backfill_attributions` complète les observations auparavant illisibles.
 L’identifiant ASCII commence par une lettre. Une adresse doit passer le validateur
 Django. Le parseur ignore tout le reste, y compris les comptes configurés,
-les descriptions et les bannières. Un export qui préfixe l’en-tête sera ignoré.
+les descriptions et les bannières. Un export qui préfixe l’en-tête autrement sera ignoré.
 Ce texte indique ce que déclare l’équipement. Son authenticité cryptographique
 ne peut pas être établie.
 

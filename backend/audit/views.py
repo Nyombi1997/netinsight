@@ -375,7 +375,13 @@ def operator_detail(request, pk):
         labels = dict(changes.model.ChangeType.choices) if key == "types" else {}
         specs[key] = bar([labels.get(r[field], r[field]) or "Inconnu" for r in rows],
                          [r["n"] for r in rows], "Confirmées", horizontal=True)
+    capacity = None
+    if request.user.has_perm("capacities.details"):
+        from capacities.models import Point
+        from capacities.stats import impact
+        capacity = impact(Point.objects.filter(scan__version__in=confirmed))
     return render(request, "audit/operator_detail.html", {
+        "capacity": capacity,
         "totals": totals,
         "observed": observed,
         "operator": operator, "accounts": operator.accounts.all(), "period": period, "periods": PERIODS,

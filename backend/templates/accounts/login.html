@@ -2,11 +2,11 @@
 {% block title %}Connexion{% endblock %}
 {% block body %}
 <h1 class="text-2xl font-bold tracking-tight">Connexion</h1>
-<p class="mt-1 text-sm text-ink-muted dark:text-night-400">Identifiez-vous avec votre compte NetInsight.</p>
+<p class="mt-1 text-sm text-ink-muted">Identifiez-vous avec votre compte NetInsight.</p>
 {% if form.errors %}<div class="alert-danger mt-6" role="alert">{% icon "circle-alert" "mt-0.5" %}<span>Identifiant ou mot de passe incorrect.</span></div>{% endif %}
 <form method="post" class="mt-6 space-y-4">
     {% csrf_token %}
-    <div><label class="label" for="username">Identifiant</label><input class="input" type="text" id="username" name="username" autocomplete="username" required autofocus maxlength="150" value="{{ form.username.value|default:'' }}"></div>
+    <div><label class="label" for="username">Nom d’utilisateur</label><input class="input" type="text" id="username" name="username" autocomplete="username" required autofocus maxlength="150" value="{{ form.username.value|default:'' }}"></div>
     <div><label class="label" for="password">Mot de passe</label><div class="relative"><input class="input pr-12" type="password" id="password" name="password" autocomplete="current-password" required><button type="button" class="btn-ghost absolute right-1 top-0" aria-pressed="false" aria-label="Afficher le mot de passe" id="reveal">{% icon "eye" %}</button></div></div>
     <input type="hidden" name="next" value="{{ next }}">
     <button class="btn-primary w-full justify-center py-2.5" type="submit" data-loading>{% icon "log-in" %}Se connecter</button>

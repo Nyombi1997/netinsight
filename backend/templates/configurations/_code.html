@@ -1,4 +1,4 @@
-<div class="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 dark:border-night-700" data-code-tools>
+<div class="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2" data-code-tools>
     <label class="sr-only" for="code-search">Rechercher dans la configuration</label>
     <div class="relative"><span class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted">{% icon "search" %}</span><input id="code-search" type="search" class="input h-8 w-56 pl-8 text-xs" placeholder="Rechercher dans le texte" data-code-search></div>
     <span class="text-xs text-ink-muted" data-code-count aria-live="polite"></span>
@@ -7,7 +7,7 @@
     <span class="ml-auto text-xs text-ink-muted">{{ document.lines|length|nb }} lignes · {{ document.masked_values|nb }} valeur{{ document.masked_values|pluralize }} masquée{{ document.masked_values|pluralize }}</span>
     <button type="button" class="btn-ghost btn-sm" data-fullscreen="#code-view" title="Plein écran">{% icon "maximize" %}<span class="sr-only">Plein écran</span></button>
 </div>
-<div id="code-view" class="code-view max-h-[70vh] overflow-auto bg-white dark:bg-night-950">
+<div id="code-view" class="code-view max-h-[70vh] overflow-auto bg-white">
 <table class="diff w-full" data-code-table><tbody>
 {% for line in document.lines %}<tr class="diff-row" id="L{{ forloop.counter }}"><td class="diff-ln"><a href="#L{{ forloop.counter }}">{{ forloop.counter }}</a></td><td class="diff-code">{{ line|mask_html }}</td></tr>
 {% endfor %}</tbody></table>

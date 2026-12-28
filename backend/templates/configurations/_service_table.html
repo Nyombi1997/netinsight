@@ -1,0 +1,20 @@
+<div class="table-wrap"><table class="table">
+    <thead><tr>
+        {% if sortable %}{% sort_th "client" "Client" %}{% if show_device %}{% sort_th "equipement" "Équipement" %}{% endif %}<th scope="col">Port</th>{% sort_th "site" "Site décrit" %}{% sort_th "type" "Service" %}{% sort_th "vendu" "Débit vendu" %}{% sort_th "limite" "Limite appliquée" %}<th scope="col">État</th>{% sort_th "controles" "À vérifier" %}
+        {% else %}<th scope="col">Client</th>{% if show_device %}<th scope="col">Équipement</th>{% endif %}<th scope="col">Port</th><th scope="col">Site décrit</th><th scope="col">Service</th><th scope="col">Débit vendu</th><th scope="col">Limite appliquée</th><th scope="col">État</th><th scope="col">À vérifier</th>{% endif %}
+        <th scope="col"><span class="sr-only">Actions</span></th>
+    </tr></thead>
+    <tbody>{% for r in rows %}{% with s=r.service %}
+    <tr>
+        <td class="max-w-[16rem]"><span class="block truncate font-medium" title="{{ s.name }}">{{ s.name|missing:"Nom absent" }}</span><span class="mono text-xs text-ink-muted">{{ s.reference|default:"CID absent" }}</span></td>
+        {% if show_device %}<td class="whitespace-nowrap"><a class="text-primary hover:underline" href="{% url 'devices:tab' r.device.pk 'services' %}">{{ r.device }}</a></td>{% endif %}
+        <td class="whitespace-nowrap"><span class="mono">{{ s.location }}</span>{% if s.vlan %}<span class="block text-xs text-ink-muted">VLAN {{ s.vlan }}</span>{% endif %}</td>
+        <td>{{ s.site|missing:"—" }}</td>
+        <td>{{ s.kind|missing:"—" }}</td>
+        <td class="whitespace-nowrap">{{ s.sold_label|missing:"—" }}</td>
+        <td>{{ s.limit_label|missing:"Aucune trouvée" }}</td>
+        <td>{% if s.active %}<span class="badge-success">Actif</span>{% else %}<span class="badge-neutral">Désactivé</span>{% endif %}</td>
+        <td class="text-xs">{% for label in r.check_labels %}<span class="block">{{ label }}</span>{% empty %}<span class="missing">—</span>{% endfor %}</td>
+        <td class="whitespace-nowrap text-right"><a class="btn-ghost btn-sm" href="{% url 'configurations:version' r.version.pk %}#L{{ s.line }}" aria-label="Ouvrir la configuration de {{ r.device }} à la ligne {{ s.line }}">{% icon "file-code" %}Ligne {{ s.line }}</a></td>
+    </tr>{% endwith %}{% endfor %}</tbody>
+</table></div>

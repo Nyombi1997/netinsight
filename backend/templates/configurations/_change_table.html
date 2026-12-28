@@ -27,7 +27,7 @@
         <td class="num text-success">+{{ v.lines_added|nb }}</td>
         <td class="num text-danger">−{{ v.lines_removed|nb }}</td>
         <td data-copy-value data-col="commit" class="mono text-xs">{{ v.short_hash }}</td>
-        <td>{% include "configurations/_attribution.html" %}</td>
+        <td>{% include "configurations/_attribution.html" with compact=True %}</td>
         <td>{% include "configurations/_review.html" %}</td>
         <td class="whitespace-nowrap text-right">
             <a class="btn-ghost btn-sm" href="{% url 'configurations:change' v.pk %}" title="Détails du changement">{% icon "info" %}<span class="sr-only">Détails</span></a>

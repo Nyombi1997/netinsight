@@ -40,25 +40,31 @@ class NavSection:
 
 
 NOC_MODULE = [
-    NavSection("Tableau de bord", icon="house", url_name="dashboard", match=("dashboard",)),
-    NavSection("Équipements", icon="layers", match=("devices",), items=[
+    NavSection("Vue d’ensemble", icon="layout-grid", url_name="dashboard", match=("dashboard",)),
+    NavSection("Équipements", icon="server", match=("devices",), items=[
         NavItem("Inventaire", "devices:list", icon="list", perm="devices.view_device",
                 description="Liste filtrable de tous les équipements"),
+        NavItem("Services clients", "configurations:services", icon="network",
+                perm="configurations.view_config_content",
+                description="Clients, débits et contrôles lus dans les configurations"),
         NavItem("Analyse par zone", "devices:zones", icon="map-pinned", perm="devices.view_device",
                 description="Régions, sites et équipements"),
         NavItem("Anomalies", "devices:anomalies", icon="triangle-alert", perm="integrations.view_syncanomaly",
                 description="Anomalies détectées par la synchronisation"),
     ]),
+    NavSection("Capacités", icon="network", url_name="capacities", perm="devices.view_device", match=("capacities",)),
     NavSection("Sauvegardes", icon="database", url_name="devices:backups",
                perm="integrations.view_oxidizednode", match=("backups",)),
-    NavSection("Changements", icon="arrow-right-left", match=("changes", "configurations", "operators"), items=[
+    NavSection("Changements", icon="arrow-right-left", match=("changes", "configurations"), items=[
         NavItem("Journal des changements", "configurations:changes", icon="history",
                 perm="configurations.view_configversion", description="Toutes les modifications détectées"),
         NavItem("Recherche dans les configurations", "configurations:search", icon="file-search",
                 perm="configurations.search_config", description="IP, client, VLAN, interface…"),
+    ]),
+    NavSection("Intervenants", icon="users", match=("operators",), items=[
         NavItem("Connexions réseau", "audit:network_connections", icon="network",
                 perm="audit.view_deviceaccessevent", description="Sessions et commandes sur les équipements"),
-        NavItem("Intervenants", "audit:operators", icon="users", perm="audit.view_operator",
+        NavItem("Liste des intervenants", "audit:operators", icon="users", perm="audit.view_operator",
                 description="Activité des agents et ingénieurs"),
     ]),
     NavSection("Audit", icon="shield-check", match=("audit",), items=[
@@ -76,11 +82,11 @@ NOC_MODULE = [
                 description="Comptes, profils et périmètres"),
         NavItem("Synchronisations", "integrations:runs", icon="refresh-cw", perm="integrations.view_syncrun",
                 description="Exécutions et état des sources"),
-        NavItem("Paramètres", "core:settings", icon="sliders-horizontal", perm="core.change_portalsetting",
-                description="Horaires ouvrés et attribution"),
         NavItem("Administration technique", "admin:index", icon="wrench", staff_only=True,
                 description="Django Admin (lecture seule des données importées)"),
     ]),
+    NavSection("Paramètres", icon="sliders-horizontal", url_name="core:settings",
+               perm="core.change_portalsetting", match=("settings",)),
 ]
 
 MODULES = [("noc", "Technique (NOC)", NOC_MODULE)]
